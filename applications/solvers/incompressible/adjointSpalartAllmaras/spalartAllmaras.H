@@ -203,7 +203,7 @@ tmp<volScalarField> pFwpG
 {   
     const volScalarField g6 = pow6(g);
     
-    return pow6(cw3)*pow((1.0 + pow6(cw3))/(g6 + pow6(cw3)), 7/6)
+    return pow6(cw3)*pow((1.0 + pow6(cw3))/(g6 + pow6(cw3)), 7.0/6.0)
           /(1.0 + pow6(cw3));
 }
 
