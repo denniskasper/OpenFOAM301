@@ -1,5 +1,5 @@
 // Computing the derivative of T2
-const volScalarField dT2dNuTilda = SpalartAllmaras::calcDT2dNuTilda(d, nuTilda, U, nu, kappa, cb1, cv1);
+const volScalarField dT2dNuTilda = SpalartAllmaras::calcDT2dNuTilda(d, nuTilda, U, nu, kappa, cb1, cv1, cs);
 
 // Computing the derivative of T5
 const volScalarField dT5dNuTilda = SpalartAllmaras::calcDT5dNuTilda(d, nuTilda, U, nu, cv1, kappa, cw1, cw2, cw3, cs);

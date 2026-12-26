@@ -179,7 +179,16 @@ tmp<volScalarField> pRpStilda
     const dimensionedScalar kappa
 )
 {
-    return -nuTilda/sqr(kappa*d*Stilda);
+    return -nuTilda
+          /sqr
+           (
+               kappa*d
+              *max // avoid division by zero with small
+               (
+                   Stilda,
+                   dimensionedScalar("SMALL", Stilda.dimensions(), small)
+               )
+           );
 }
 
 
@@ -248,6 +257,36 @@ tmp<volScalarField> pRpNuTilda
 }
            
 
+// Defining the switches for the limits of Stilda and r
+// cs*Omega and 10 do not depend on nuTilda, so the derivative is zero where the limit is active
+
+// 1 where Stilda = Omega + fv2*nuTilda/sqr(kappa*d), 0 where Stilda = cs*Omega
+tmp<volScalarField> isStildaFree
+(
+    const volScalarField& fv2,
+    const volScalarField& nuTilda,
+    const volVectorField& U,
+    const volScalarField& d,
+    const dimensionedScalar kappa,
+    const dimensionedScalar cs
+)
+{
+    const volScalarField Omega = Foam::sqrt(2.0)*mag(skew(fvc::grad(U)));
+
+    return pos(Omega + fv2*nuTilda/sqr(kappa*d) - cs*Omega);
+}
+
+
+// 1 where r = nuTilda/(Stilda*sqr(kappa*d)), 0 where r = 10
+tmp<volScalarField> isRFree
+(
+    const volScalarField& r
+)
+{
+    return pos(scalar(10.0) - r);
+}
+
+
 // Defining derivatives for Spalart-Allmaras
 
 // Defining the total derivative of term T2
@@ -259,12 +298,20 @@ tmp<volScalarField> calcDT2dNuTilda
     const dimensionedScalar nu,
     const dimensionedScalar kappa,
     const dimensionedScalar cb1,
-    const dimensionedScalar cv1
+    const dimensionedScalar cv1,
+    const dimensionedScalar cs
 )
 {
     const volScalarField Omega = Foam::sqrt(2.0)*mag(skew(fvc::grad(U)));
+
+    const volScalarField chi = SpalartAllmaras::chi(nuTilda, nu);
+    const volScalarField fv1 = SpalartAllmaras::fv1(chi, cv1);
+    const volScalarField fv2 = SpalartAllmaras::fv2(chi, fv1);
+    const volScalarField StildaFree = isStildaFree(fv2, nuTilda, U, d, kappa, cs);
     
-    return cb1/(nu*sqr(kappa*d))
+    // Where Stilda is limited: T2 = cb1*cs*Omega*nuTilda
+    return (1.0 - StildaFree)*cb1*cs*Omega
+         + StildaFree*cb1/(nu*sqr(kappa*d))
           *(
                nu*Omega*sqr(kappa*d) 
              + 2.0*nu*nuTilda
@@ -316,10 +363,13 @@ tmp<volScalarField> calcDT5dNuTilda
 
     const volScalarField g = r + cw2*(pow6(r) - r);
 
-    return cw1*((pFwpG(g, cw3)*pGpR(r, cw2)*pRpNuTilda(Stilda, d, kappa)
-          + pFwpG(g, cw3)*pGpR(r, cw2)*pRpStilda(nuTilda, d, Stilda, kappa)*pStildapNuTilda(fv2, d, kappa)
-          + pFwpG(g, cw3)*pGpR(r, cw2)*pRpStilda(nuTilda, d, Stilda, kappa)*pStildapFv2(nuTilda, d, kappa)*pFv2pChi(chi, fv1)*pChipNuTilda(nu)
-          + pFwpG(g, cw3)*pGpR(r, cw2)*pRpStilda(nuTilda, d, Stilda, kappa)*pStildapFv2(nuTilda, d, kappa)*pFv2pFv1(chi, fv1)*pFv1pChi(chi, cv1)*pChipNuTilda(nu)
+    const volScalarField StildaFree = isStildaFree(fv2, nuTilda, U, d, kappa, cs);
+    const volScalarField rFree = isRFree(r);
+
+    return cw1*(rFree*(pFwpG(g, cw3)*pGpR(r, cw2)*pRpNuTilda(Stilda, d, kappa)
+          + StildaFree*pFwpG(g, cw3)*pGpR(r, cw2)*pRpStilda(nuTilda, d, Stilda, kappa)*pStildapNuTilda(fv2, d, kappa)
+          + StildaFree*pFwpG(g, cw3)*pGpR(r, cw2)*pRpStilda(nuTilda, d, Stilda, kappa)*pStildapFv2(nuTilda, d, kappa)*pFv2pChi(chi, fv1)*pChipNuTilda(nu)
+          + StildaFree*pFwpG(g, cw3)*pGpR(r, cw2)*pRpStilda(nuTilda, d, Stilda, kappa)*pStildapFv2(nuTilda, d, kappa)*pFv2pFv1(chi, fv1)*pFv1pChi(chi, cv1)*pChipNuTilda(nu)
                    )*sqr(nuTilda/d) + 2.0*fw/sqr(d)*nuTilda);
 }
 
