@@ -1,15 +1,15 @@
 dimensionedScalar nu
 (
     "nu",
-    dimViscosity,
-    transportProperties
+    dimKinematicViscosity,
+    physicalProperties
 );
 
 dimensionedScalar rho
 (
     "rho",
     dimDensity,
-    transportProperties
+    physicalProperties
 );
 
 dimensionedScalar sigma

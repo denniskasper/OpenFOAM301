@@ -5,7 +5,7 @@ volScalarField phi
     IOobject
     (
         "phi",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::MUST_READ,
         IOobject::AUTO_WRITE
@@ -20,7 +20,7 @@ volScalarField adjPhi
     IOobject
     (
         "adjPhi",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::MUST_READ,
         IOobject::AUTO_WRITE
@@ -35,7 +35,7 @@ volScalarField adjSource
     IOobject
     (
         "adjSource",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -51,7 +51,7 @@ Info << "Create field adjSens" << endl;
 //     IOobject
 //     (
 //         "adjSensitivities",
-//         runTime.timeName(),
+//         runTime.name(),
 //         mesh,
 //         IOobject::NO_READ,
 //         IOobject::AUTO_WRITE
@@ -65,7 +65,7 @@ pointScalarField adjSensField
     IOobject
     (
         "adjSensField",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -82,7 +82,7 @@ Info << "Create field FDSensitivities" << endl;
 //     IOobject
 //     (
 //         "FDSensitivities",
-//         runTime.timeName(),
+//         runTime.name(),
 //         mesh,
 //         IOobject::NO_READ,
 //         IOobject::AUTO_WRITE
@@ -96,7 +96,7 @@ pointScalarField fdSensField
     IOobject
     (
         "fdSensField",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE

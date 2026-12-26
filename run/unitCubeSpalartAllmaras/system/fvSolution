@@ -34,7 +34,7 @@ solvers
 
     nuTilda
     {
-        solver           BICCG;
+        solver           PBiCG;
         preconditioner   DILU;
         tolerance        1e-21;
         relTol           0.0;
@@ -42,7 +42,7 @@ solvers
     
     adjnuTilda
     {
-        solver           BICCG;
+        solver           PBiCG;
         preconditioner   DILU;
         tolerance        1e-21;
         relTol           0.0;

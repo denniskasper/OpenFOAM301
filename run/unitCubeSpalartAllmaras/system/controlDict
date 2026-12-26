@@ -17,6 +17,8 @@ FoamFile
 
 application     adjointSpalartAllmaras;
 
+solver          incompressibleFluid;   // flow solution with foamRun
+
 startFrom       latestTime;
 
 startTime       0;

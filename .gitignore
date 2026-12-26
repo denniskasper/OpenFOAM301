@@ -1,0 +1,9 @@
+# wmake
+lnInclude/
+linux64*/
+
+# results of the solvers
+/run/*/[1-9]*/
+/run/*/postProcessing/
+/run/*/sensitivityData*
+/run/*/log.*

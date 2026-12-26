@@ -99,14 +99,14 @@ tmp<volScalarField> fw
                max // max function to prevent dividing by zero
                (
                    Stilda,
-                   dimensionedScalar("SMALL", Stilda.dimensions(), SMALL)
+                   dimensionedScalar("SMALL", Stilda.dimensions(), small)
                )
               *sqr(kappa*d)
             ),
             scalar(10.0)
         )
     );
-    r.boundaryField() == 0.0;
+    r.boundaryFieldRef() == 0.0;
 
     const volScalarField g = r + cw2*(pow6(r) - r);
 
@@ -238,10 +238,10 @@ tmp<volScalarField> pRpNuTilda
 {
     return 1.0
           /(
-                max // avoid division by zero with SMALL
+                max // avoid division by zero with small
                 (
                     Stilda,
-                    dimensionedScalar("SMALL", Stilda.dimensions(), SMALL)
+                    dimensionedScalar("SMALL", Stilda.dimensions(), small)
                 )
                *sqr(kappa*d)
             );
@@ -305,14 +305,14 @@ tmp<volScalarField> calcDT5dNuTilda
                max
                (
                    Stilda,
-                   dimensionedScalar("SMALL", Stilda.dimensions(), SMALL)
+                   dimensionedScalar("SMALL", Stilda.dimensions(), small)
                )
               *sqr(kappa*d)
             ),
             scalar(10.0)
         )
     );
-    r.boundaryField() == 0.0;
+    r.boundaryFieldRef() == 0.0;
 
     const volScalarField g = r + cw2*(pow6(r) - r);
 

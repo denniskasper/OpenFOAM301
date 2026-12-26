@@ -4,7 +4,7 @@ volScalarField p
     IOobject
     (
         "p",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::MUST_READ,
         IOobject::AUTO_WRITE
@@ -18,7 +18,7 @@ volVectorField U
     IOobject
     (
         "U",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::MUST_READ,
         IOobject::AUTO_WRITE
@@ -35,7 +35,7 @@ volScalarField nut
     IOobject
     (
         "nut",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::MUST_READ,
         IOobject::AUTO_WRITE
@@ -50,7 +50,7 @@ volScalarField nuTilda
     IOobject
     (
         "nuTilda",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::MUST_READ,
         IOobject::AUTO_WRITE
@@ -65,7 +65,7 @@ volScalarField adjnuTilda
     IOobject
     (
         "adjnuTilda",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::MUST_READ,
         IOobject::AUTO_WRITE
@@ -87,13 +87,13 @@ IOdictionary optimizationProperties
     )
 );
 
-Info<< "Reading transportProperties\n" << endl;
+Info<< "Reading physicalProperties\n" << endl;
  
-IOdictionary transportProperties
+IOdictionary physicalProperties
 (
     IOobject
     (
-        "transportProperties",
+        "physicalProperties",
         runTime.constant(),
         mesh,
         IOobject::MUST_READ_IF_MODIFIED,
@@ -108,7 +108,7 @@ volScalarField adjSource
     IOobject
     (
         "adjSource",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -125,7 +125,7 @@ Info << "Create field adjSensField\n" << endl;
 //     IOobject
 //     (
 //         "adjSensitivities",
-//         runTime.timeName(),
+//         runTime.name(),
 //         mesh,
 //         IOobject::NO_READ,
 //         IOobject::AUTO_WRITE
@@ -139,7 +139,7 @@ pointScalarField adjSensField
     IOobject
     (
         "adjSensField",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -157,7 +157,7 @@ Info << "Create field fdSensField\n" << endl;
 //     IOobject
 //     (
 //         "FDSensitivities",
-//         runTime.timeName(),
+//         runTime.name(),
 //         mesh,
 //         IOobject::NO_READ,
 //         IOobject::AUTO_WRITE
@@ -171,7 +171,7 @@ pointScalarField fdSensField
     IOobject
     (
         "fdSensField",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -182,11 +182,11 @@ pointScalarField fdSensField
 );
 
 // Needed to call nut.correctBoundaryConditions() in the primal problem? not sure why its needed?
-singlePhaseTransportModel laminarTransport(U, phi);
+autoPtr<viscosityModel> viscosity(viscosityModel::New(mesh));
 
-autoPtr<incompressible::turbulenceModel> turbulence
+autoPtr<incompressible::momentumTransportModel> turbulence
 (
-    incompressible::turbulenceModel::New(U, phi, laminarTransport)
+    incompressible::momentumTransportModel::New(U, phi, viscosity())
 );
 
 volVectorField dStar
@@ -194,7 +194,7 @@ volVectorField dStar
     IOobject
     (
         "dStar",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -218,7 +218,7 @@ volVectorField checkRNS
     IOobject
     (
         "checkRNS",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -232,7 +232,7 @@ volVectorField pRNSpNut
     IOobject
     (
         "pRNSpNut",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -247,7 +247,7 @@ volVectorField pRNSpNutFD
     IOobject
     (
         "pRNSpNutFD",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -261,7 +261,7 @@ volScalarField pNutpNuTilda
     IOobject
     (
         "pNutpNuTilda",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
@@ -275,11 +275,11 @@ volScalarField pNutpNuTildaFD
     IOobject
     (
         "pNutpNuTildaFD",
-        runTime.timeName(),
+        runTime.name(),
         mesh,
         IOobject::NO_READ,
         IOobject::AUTO_WRITE
     ),
     mesh,
-    dimensionedScalar("pNutpNuTildaFD", dimViscosity, scalar(10.0))
+    dimensionedScalar("pNutpNuTildaFD", dimKinematicViscosity, scalar(10.0))
 );

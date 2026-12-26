@@ -34,7 +34,7 @@ while (iter < maxItr && maxResidual > eps)
     );
 
     nuTildaEqn.relax(relaxFac);      
-    maxResidual = solve(nuTildaEqn, mesh.solver("nuTilda")).initialResidual();
+    maxResidual = nuTildaEqn.solve().initialResidual();
     bound(nuTilda, dimensionedScalar("0", nuTilda.dimensions(), 0.0));
     nuTilda.correctBoundaryConditions();
     

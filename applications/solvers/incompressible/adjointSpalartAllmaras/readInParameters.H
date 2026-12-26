@@ -8,7 +8,7 @@ const label numOptimizationPatches = optimizationPatchNames.size();
 labelList optimizationPatchIDs(numOptimizationPatches);
 forAll(optimizationPatchNames, patchI)
 {
-    optimizationPatchIDs[patchI] = mesh.boundaryMesh().findPatchID(optimizationPatchNames[patchI]);
+    optimizationPatchIDs[patchI] = mesh.poly().boundary().findIndex(optimizationPatchNames[patchI]);
 }
 
 // Get the global IDs of the nodes

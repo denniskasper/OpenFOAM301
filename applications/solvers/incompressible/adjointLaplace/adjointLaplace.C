@@ -13,7 +13,14 @@ Author
 \*---------------------------------------------------------------------------*/
 
 // Include OpenFOAM directive
-#include "fvCFD.H"
+#include "argList.H"
+#include "fvMesh.H"
+#include "volFields.H"
+#include "surfaceFields.H"
+#include "fvm.H"
+#include "fvc.H"
+#include "linear.H"
+using namespace Foam;
 #include "pointMesh.H"
 #include "pointFields.H"
 #include "valuePointPatchFields.H"
@@ -40,7 +47,7 @@ int main(int argc, char *argv[])
     
     // Advance in pseudo time
     runTime++;
-    Info << "runTime = " << runTime.timeName() << nl << endl;
+    Info << "runTime = " << runTime.name() << nl << endl;
 
     // Setup equation system for phi and solve
     fvScalarMatrix phiEqn(fvm::laplacian(phi));
@@ -101,13 +108,13 @@ int main(int argc, char *argv[])
     Info << "// * * * * * * * * * *       Sensitivity analysis        * * * * * * * * * * //\n" << endl;
 
     // Get optimization patch ID
-    label patchID = mesh.boundaryMesh().findPatchID("optPatch");
+    label patchID = mesh.poly().boundary().findIndex("optPatch");
 
     // Get global point IDs of the optimization patch
-    const labelList& myPoints = mesh.boundaryMesh()[patchID].meshPoints();  // mapping  to global Ids (mypoints are global)
+    const labelList& myPoints = mesh.poly().boundary()[patchID].meshPoints();  // mapping  to global Ids (mypoints are global)
     
     // Get the point normal vectors of the optPatch
-    const vectorField normalPointVector = mesh.boundaryMesh()[patchID].pointNormals();
+    const vectorField normalPointVector = mesh.poly().boundary()[patchID].pointNormals();
     
     // Save the initial mesh point positions (i.e. the unperturbed mesh point positions)
     const pointField initMeshPoints = mesh.points();
@@ -176,7 +183,7 @@ int main(int argc, char *argv[])
                     pertMeshPoints[globalID] = newPos;
 
                     // Move mesh position
-                    mesh.movePoints(pertMeshPoints);
+                    mesh.setPoints(pertMeshPoints);
 
                     // Calculate adjoint dot residual
                     scalar lambdaDotResForw = calcAdjointDotResidual(mesh, runTime, phi, adjPhi);
@@ -198,7 +205,7 @@ int main(int argc, char *argv[])
                     pertMeshPoints[globalID] = newPos;
 
                     // Move mesh position
-                    mesh.movePoints(pertMeshPoints);
+                    mesh.setPoints(pertMeshPoints);
                     
                     // Compute adjoint dot residual
                     scalar lambdaDotResBack = calcAdjointDotResidual(mesh, runTime, phi, adjPhi);
@@ -220,7 +227,7 @@ int main(int argc, char *argv[])
             clockAdj = std::clock() - clockAdj;
 
             // set mesh to initial state
-            mesh.movePoints(initMeshPoints);
+            mesh.setPoints(initMeshPoints);
 
             } // close the if statemnent loop
                         
@@ -299,7 +306,7 @@ int main(int argc, char *argv[])
                     pertMeshPoints[globalID] = newPos;
 
                     // Move mesh position
-                    mesh.movePoints(pertMeshPoints);  // assign new position to mesh
+                    mesh.setPoints(pertMeshPoints);  // assign new position to mesh
 
                     // Compute phi
                     scalar phiForw = calcPhiFD(mesh, runTime, phi);
@@ -321,7 +328,7 @@ int main(int argc, char *argv[])
                     pertMeshPoints[globalID] = newPos;
 
                     // Move mesh position
-                    mesh.movePoints(pertMeshPoints);  // assign new position to mesh
+                    mesh.setPoints(pertMeshPoints);  // assign new position to mesh
 
                     // Compute phi
                     scalar phiBack = calcPhiFD(mesh, runTime, phi);
@@ -340,7 +347,7 @@ int main(int argc, char *argv[])
                         << fdSens << "\n";
 
                     // set mesh to initial state
-                    mesh.movePoints(initMeshPoints);
+                    mesh.setPoints(initMeshPoints);
 
                 } // step size loop
             

@@ -12,14 +12,21 @@ Author
 \*---------------------------------------------------------------------------*/
 
 // Include OpenFOAM directive
-#include "fvCFD.H"
+#include "argList.H"
+#include "fvMesh.H"
+#include "volFields.H"
+#include "surfaceFields.H"
+#include "fvm.H"
+#include "fvc.H"
+#include "linear.H"
+using namespace Foam;
 #include "pointMesh.H"
 #include "pointFields.H"
 #include "wallDist.H"
 #include "bound.H"
 // Added due to the nutUSpalartAllmaras wall function error
-#include "singlePhaseTransportModel.H"
-#include "turbulentTransportModel.H"
+#include "viscosityModel.H"
+#include "incompressibleMomentumTransportModels.H"
 // to create the scalarPointField
 #include "valuePointPatchFields.H"
 
@@ -43,7 +50,7 @@ int main(int argc, char *argv[])
   
     // Advance in pseudo time
     runTime++;
-    Info << "runTime = " << runTime.timeName() << nl << endl;
+    Info << "runTime = " << runTime.name() << nl << endl;
 
 
     Info << "\n// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //" << endl;

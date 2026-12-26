@@ -15,7 +15,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
         labelList myPoints;
         if(adjAnalysis.match("all"))
         {
-            myPoints = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].meshPoints();  // Global Ids on the Patch
+            myPoints = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].meshPoints();  // Global Ids on the Patch
         }
         else if(adjAnalysis.match("selective"))
         {
@@ -23,7 +23,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
         }
 
         // Get the point normal vectors of the optPatch
-        const vectorField normalPointVector = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].pointNormals();
+        const vectorField normalPointVector = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].pointNormals();
 
         // Save the initial mesh point positions (i.e. the unperturbed mesh point positions)
         const pointField initMeshPoints = mesh.points();
@@ -71,7 +71,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
                 pertMeshPoints[globalID] = newPos;
 
                 // move mesh position
-                mesh.movePoints(pertMeshPoints);
+                mesh.setPoints(pertMeshPoints);
 
                 // calculate adjoint dot residual
                 scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDsI);
@@ -92,7 +92,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
                 pertMeshPoints[globalID] = newPos;
 
                 // Move mesh position
-                mesh.movePoints(pertMeshPoints);
+                mesh.setPoints(pertMeshPoints);
 
                 // Calculate adjoint dot residual
                 scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDsI);
@@ -108,7 +108,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
                     << adjSens << "\n";
                     
                 // set mesh to initial state
-                mesh.movePoints(initMeshPoints);
+                mesh.setPoints(initMeshPoints);
                 
             } // Close the loop over the step size 
         } // Close the loop over the points on the opt patch

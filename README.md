@@ -2,15 +2,13 @@
 
 Masterthesis in [Computational Mechanics](https://www.ed.tum.de/en/ed/studies/degree-program/computational-mechanics-m-sc/) at [Technical University Munich](https://www.tum.de/).
 
-The thesis code was written for [OpenFoam-3.0.1](https://openfoam.org/version/3-0-1/). It is kept under the git tag `thesis-2016`. This branch moves it to [OpenFOAM 14](https://openfoam.org/version/14/) on Ubuntu 24.04. For convenience a docker image and startup script is provided.
-
-> **Work in progress:** the Docker image contains OpenFOAM 14, the two solvers are not ported yet.
+The thesis code was written for [OpenFoam-3.0.1](https://openfoam.org/version/3-0-1/). It is kept under the git tag `thesis-2016`. The current version runs with [OpenFOAM 14](https://openfoam.org/version/14/) on Ubuntu 24.04. For convenience a docker image and startup script is provided.
 
 ## Build Instructions
 
 Clone this repository an open the root location in a terminal.
 
-The following command will build a local Docker image called `openfoam/openfoam14`
+The following command will build a local Docker image called `openfoam/openfoam14`, with OpenFOAM and the two solvers `adjointLaplace` and `adjointSpalartAllmaras`
 
 ```bash
 docker build -t openfoam/openfoam14 .
@@ -43,7 +41,7 @@ End
 Test the solver
 
 ```bash
-adjointSpalartAllmaras -help
+./openfoam14-ubuntu adjointSpalartAllmaras -help
 ```
 
 Expected output
@@ -52,6 +50,12 @@ Expected output
 Usage: adjointSpalartAllmaras [OPTIONS]
 options:
   -case <dir>       specify alternate case directory, default is the cwd
+  -fileHandler <handler>
+                    override the fileHandler
+  -hostRoots <((host1 dir1) .. (hostN dirN))>
+                    slave root directories (per host) for distributed running
+  -libs '("lib1.so" ... "libN.so")'
+                    pre-load libraries
   -noFunctionObjects
                     do not execute functionObjects
   -parallel         run in parallel
@@ -61,67 +65,61 @@ options:
   -doc              display application documentation in browser
   -help             print the usage
 
-Using: OpenFOAM-3.0.1 (see www.OpenFOAM.org)
-Build: 3.0.1-119cac7e8750
+Using: OpenFOAM-14 (see https://openfoam.org)
+Build: 14-a4867fc914c1
 ```
+
+If you change the code, build it again with the same `docker build` command as above.
 
 ## Usage
 
-Follow [thesis](./thesis/thesis_dennis_kasper.pdf) chapter six (p. 25) for the unit cube example.
+Follow [thesis](./thesis/thesis_dennis_kasper.pdf) chapter six (p. 25) for the unit cube example. In OpenFOAM 14, `foamRun` replaces `simpleFoam`.
 
-Run the container with the startup script, navigate to `/home/openfoam/run/unitCubeSpalartAllmaras/` and call the solver
+Start the container and go to the case
 
 ```bash
+./openfoam14-ubuntu
+cd run/unitCubeSpalartAllmaras
+```
+
+Solve the flow. It converges in 54 iterations
+
+```bash
+foamRun
+```
+
+Copy `nuTilda` of the last time step to `adjnuTilda`, then call the solver
+
+```bash
+cp 54/nuTilda 54/adjnuTilda
 adjointSpalartAllmaras
 ```
 
-Expected Output
+Expected output, at the end
 
 ```bash
-/*---------------------------------------------------------------------------*\
-| =========                 |                                                 |
-| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
-|  \\    /   O peration     | Version:  3.0.1                                 |
-|   \\  /    A nd           | Web:      www.OpenFOAM.org                      |
-|    \\/     M anipulation  |                                                 |
-\*---------------------------------------------------------------------------*/
-Build  : 3.0.1-119cac7e8750
-Exec   : adjointSpalartAllmaras
-Date   : Jan 06 2023
-Time   : 16:06:08
-Host   : "0d907f0f3b09"
-PID    : 171
-Case   : /home/openfoam/run/unitCubeSpalartAllmaras
-nProcs : 1
-sigFpe : Enabling floating point exception trapping (FOAM_SIGFPE).
-fileModificationChecking : Monitoring run-time modified files using timeStampMaster
-allowSystemOperations : Allowing user-supplied system call operations
+Iteration = 36
+DILUPBiCG:  Solving for nuTilda, Initial residual = 1.31025460736e-12, Final residual = 9.08585851804e-24, No Iterations 3
 
-// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
-Create time
-
-Create mesh for time = 0
-
-Reading field p
-
-Reading field U
+Iteration = 37
+DILUPBiCG:  Solving for nuTilda, Initial residual = 9.22804788436e-13, Final residual = 3.56727141171e-24, No Iterations 3
 
 ...
 
-Iteration = 36
-DILUPBiCG:  Solving for nuTilda, Initial residual = 1.31045457787e-12, Final residual = 1.36408329078e-23, No Iterations 3
-
-Iteration = 37
-DILUPBiCG:  Solving for nuTilda, Initial residual = 9.22875821365e-13, Final residual = 3.76451815031e-24, No Iterations 3
-
-// * * * * * * * *   End Total finite difference method    * * * * * * * * * //
-
-// * * * * * * * * * *     End sensitivity analysis      * * * * * * * * * * //
-// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
-
-Total executionTime = 1.6 s  ClockTime = 2 s
-
 End
+```
+
+The sensitivities are written to `sensitivityDataAdj.dat` (adjoint method) and `sensitivityDataFD.dat` (finite differences). For the points of figure 6.7 in the thesis, they are
+
+| point | adjoint | finite differences | relative error |
+|---|---|---|---|
+| 116 | -2.404e-05 | -2.400e-05 | 0.17 % |
+| 117 | 1.647e-05 | 1.645e-05 | 0.11 % |
+
+The results are not tracked by git. To start again, delete them with
+
+```bash
+foamListTimes -rm
 ```
 
 ## Reference

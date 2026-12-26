@@ -63,7 +63,7 @@ if(objectiveFunction.match("artificial"))
     {
         forAll(optimizationPatchIDs, optimizationPatchIDsI)
         {
-            const labelUList& cellId = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
+            const labelUList& cellId = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
         
             forAll(cellId, cellIdI)
             {
@@ -76,7 +76,7 @@ if(objectiveFunction.match("artificial"))
         // Set the first layer of cells around the wing to -1
         forAll(optimizationPatchIDs, optimizationPatchIDsI)
         {
-            const labelUList& cellId = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
+            const labelUList& cellId = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
         
             forAll(cellId, cellIdI)
             {
@@ -126,7 +126,7 @@ else if(objectiveFunction.match("force"))
         pNutpNuTilda = NavierStokes::calcDNuTdNuTilda(nuTilda, nu, cv1);
         
         volSymmTensorField devRhoReff = -1.0*rho*dev(twoSymm(fvc::grad(U))); 
-        volSymmTensorField::GeometricBoundaryField& devRhoReffb = devRhoReff.boundaryField();
+        const volSymmTensorField::Boundary& devRhoReffb = devRhoReff.boundaryField();
         
     forAll(optimizationPatchIDs, optimizationPatchIDsI)  // Loop over all optimization patches
     {
@@ -135,7 +135,7 @@ else if(objectiveFunction.match("force"))
         
         forAll(d_fT_d_nut,fI)
         {
-            label cellID = mesh.boundaryMesh()[patchID].faceCells()[fI];
+            label cellID = mesh.poly().boundary()[patchID].faceCells()[fI];
             sourceCoeff[cellID] = -1.0*(d_fT_d_nut[fI] & vectorForce)*pNutpNuTilda[cellID];
         }
     }

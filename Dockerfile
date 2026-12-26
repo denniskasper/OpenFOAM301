@@ -28,4 +28,14 @@ RUN : \
   && rm -rf /var/lib/apt/lists/* \
   && echo "source /opt/openfoam14/etc/bashrc" >> ~foam/.bashrc
 
+COPY --chown=foam ./applications /home/foam/applications
+
 USER foam
+
+# the OpenFOAM 14 bashrc needs bash
+SHELL ["/bin/bash", "-c"]
+
+RUN : \
+  && . /opt/openfoam14/etc/bashrc \
+  && wmake /home/foam/applications/solvers/incompressible/adjointLaplace \
+  && wmake /home/foam/applications/solvers/incompressible/adjointSpalartAllmaras

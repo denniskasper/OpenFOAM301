@@ -15,7 +15,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
         labelList myPoints;
         if(fdAnalysis.match("all"))
         {
-            myPoints = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].meshPoints();  // Global Ids on the Patch
+            myPoints = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].meshPoints();  // Global Ids on the Patch
         }
         else if(fdAnalysis.match("selective"))
         {
@@ -23,7 +23,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
         }
 
         // Get the point normal vectors of the optPatch
-        const vectorField normalPointVector = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].pointNormals();
+        const vectorField normalPointVector = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].pointNormals();
 
         // Save the initial mesh point positions (i.e. the unperturbed mesh point positions)
         const pointField initMeshPoints = mesh.points();
@@ -71,7 +71,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
                 pertMeshPoints[globalID] = newPos;
 
                 // move mesh position
-                mesh.movePoints(pertMeshPoints);  // assign new position to mesh
+                mesh.setPoints(pertMeshPoints);  // assign new position to mesh
                 
                 // compute nuTilda
                 scalar nuTildaForw = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, optimizationPatchIDsI, optimizationPatchIDs);
@@ -91,7 +91,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
                 pertMeshPoints[globalID] = newPos;
 
                 // move mesh position
-                mesh.movePoints(pertMeshPoints);  // assign new position to mesh
+                mesh.setPoints(pertMeshPoints);  // assign new position to mesh
 
                 // Compute nuTilda
                 scalar nuTildaBack = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, optimizationPatchIDsI, optimizationPatchIDs);
@@ -108,7 +108,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
                     << fdSens << "\n";
                 
                 // set mesh to initial state
-                mesh.movePoints(initMeshPoints);
+                mesh.setPoints(initMeshPoints);
         
             } // step size loop   
         } // points on opti patch loop

@@ -89,7 +89,7 @@ scalar calcAdjointDotResidual
     {
         //calculation of fT
         volSymmTensorField devRhoReff = -1.0*rho*(nu + nut)*dev(twoSymm(fvc::grad(U)));
-        volSymmTensorField::GeometricBoundaryField& devRhoReffb = devRhoReff.boundaryField();
+        const volSymmTensorField::Boundary& devRhoReffb = devRhoReff.boundaryField();
         
         scalar fT_sum = gSum(mesh.Sf().boundaryField()[optimizationPatchIDsI] & devRhoReffb[optimizationPatchIDsI] & vectorForce);
      
@@ -173,7 +173,7 @@ scalar calcnuTildaFD
         );
         
         nuTildaEqnFD.relax(relaxFac);
-        maxResidual = solve(nuTildaEqnFD, mesh.solver("nuTilda")).initialResidual();
+        maxResidual = nuTildaEqnFD.solve().initialResidual();
         bound(nuTilda, dimensionedScalar("0", nuTilda.dimensions(), 0.0));
         nuTilda.correctBoundaryConditions();
         
@@ -193,7 +193,7 @@ scalar calcnuTildaFD
         {
             forAll(optimizationPatchIDs, optimizationPatchIDsI)
             {
-                const labelUList& cellId = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
+                const labelUList& cellId = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
             
                 forAll(cellId, cellIdI)
                 {
@@ -205,7 +205,7 @@ scalar calcnuTildaFD
         {
             forAll(optimizationPatchIDs, optimizationPatchIDsI)
             {
-                const labelUList& cellId = mesh.boundaryMesh()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
+                const labelUList& cellId = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].faceCells();
             
                 forAll(cellId, cellIdI)
                 {
@@ -241,7 +241,7 @@ scalar calcnuTildaFD
     {
         //calculation of fT
         volSymmTensorField devRhoReff = -1.0*rho*(nu + nut)*dev(twoSymm(fvc::grad(U))); 
-        volSymmTensorField::GeometricBoundaryField& devRhoReffb = devRhoReff.boundaryField();
+        const volSymmTensorField::Boundary& devRhoReffb = devRhoReff.boundaryField();
         
 //         scalar fT_sum = gSum(mesh.Sf().boundaryField()[optimizationPatchIDsI] & devRhoReffb[optimizationPatchIDsI] & vectorForce);
         toReturn = gSum(mesh.Sf().boundaryField()[optimizationPatchIDsI] & devRhoReffb[optimizationPatchIDsI] & vectorForce);

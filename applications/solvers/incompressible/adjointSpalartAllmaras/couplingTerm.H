@@ -3,7 +3,7 @@
 /*    
 // Advance in pseudo time
 runTime++;
-Info << "runTime = " << runTime.timeName() << nl << endl;
+Info << "runTime = " << runTime.name() << nl << endl;
 
 // Check partial RNS / partial nut --------------------------------------- Not possible!?
 
