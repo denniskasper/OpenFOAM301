@@ -11,8 +11,7 @@
 #-------------------------------------------------------------------------------
 maxErrorLaplace=0.001           # unitCubeLaplace
 maxErrorSpalartAllmaras=0.002   # unitCubeSpalartAllmaras, weak turbulence
-maxErrorTurbulent=0.005         # unitCubeTurbulent, known errors in the solver:
-                                #     to be lowered with every correction
+maxErrorTurbulent=0.0001        # unitCubeTurbulent, strong turbulence
 
 [ -n "$WM_PROJECT_VERSION" ] || { echo "Start with: ./openfoam14-ubuntu run/Alltest"; exit 1; }
 

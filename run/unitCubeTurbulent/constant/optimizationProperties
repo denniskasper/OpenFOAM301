@@ -33,7 +33,7 @@ globalIDsFD             (302 303 304 305 306 309 310 311 312 313 316 317 318 319
 
 // Sultion criteria
 maxItr                  2000;
-eps                     1e-12;
+eps                     1e-14;
 relaxFac                0.7;
 
 // Case
