@@ -24,17 +24,15 @@ Once build, start the container via the startup script
 
 which will start an interactive session in your Docker container with your current working directory on your local filesystem mounted as `/home/openfoam/` in your container. The container will be removed once you exit it.
 
-You can also run a single command. This one checks the mesh of the unit cube and changes no files
+You can also run a single command. This one creates the mesh of the unit cube
 
 ```bash
-./openfoam14-ubuntu checkMesh -case run/unitCubeSpalartAllmaras
+./openfoam14-ubuntu blockMesh -case run/unitCubeSpalartAllmaras
 ```
 
 Expected output, at the end
 
 ```bash
-Mesh OK.
-
 End
 ```
 
@@ -82,6 +80,12 @@ Start the container and go to the case
 cd run/unitCubeSpalartAllmaras
 ```
 
+Create the mesh
+
+```bash
+blockMesh
+```
+
 Solve the flow. It converges in 54 iterations
 
 ```bash
@@ -116,7 +120,7 @@ The sensitivities are written to `sensitivityDataAdj.dat` (adjoint method) and `
 | 116 | -2.404e-05 | -2.400e-05 | 0.17 % |
 | 117 | 1.647e-05 | 1.645e-05 | 0.11 % |
 
-The results are not tracked by git. To start again, delete them with
+Meshes and results are not tracked by git. To start again, delete them with
 
 ```bash
 foamListTimes -rm

@@ -2,7 +2,8 @@
 lnInclude/
 linux64*/
 
-# results of the solvers
+# meshes and results, created by blockMesh and the solvers
+/run/*/constant/polyMesh/
 /run/*/[1-9]*/
 /run/*/postProcessing/
 /run/*/sensitivityData*

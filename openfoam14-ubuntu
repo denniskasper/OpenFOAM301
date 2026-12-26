@@ -55,7 +55,7 @@ Launches the OpenFOAM ${VER} Docker image.
 
 Examples:
     ${Script}
-    ${Script} checkMesh -case run/unitCubeSpalartAllmaras
+    ${Script} blockMesh -case run/unitCubeSpalartAllmaras
     ${Script} -d ${HOME}/OpenFOAM/${USER}-${VER}
 
 USAGE
