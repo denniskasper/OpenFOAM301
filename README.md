@@ -8,7 +8,7 @@ The thesis code was written for [OpenFoam-3.0.1](https://openfoam.org/version/3-
 
 Clone this repository an open the root location in a terminal.
 
-The following command will build a local Docker image called `openfoam/openfoam14`, with OpenFOAM and the two solvers `adjointLaplace` and `adjointSpalartAllmaras`
+The following command will build a local Docker image called `openfoam/openfoam14`, with OpenFOAM, ParaView and the two solvers `adjointLaplace` and `adjointSpalartAllmaras`
 
 ```bash
 docker build -t openfoam/openfoam14 .
@@ -73,6 +73,8 @@ If you change the code, build it again with the same `docker build` command as a
 
 Follow [thesis](./thesis/thesis_dennis_kasper.pdf) chapter six (p. 25) for the unit cube example. In OpenFOAM 14, `foamRun` replaces `simpleFoam`.
 
+The case `unitCubeTurbulent` works the same way. It is the same cube with stronger turbulence: the turbulent viscosity is 6 to 24 times the viscosity of the fluid, instead of at most 0.05 times. This shows errors in the turbulence terms that the first cube cannot show.
+
 Start the container and go to the case
 
 ```bash
@@ -126,6 +128,14 @@ Meshes and results are not tracked by git. To start again, delete them with
 foamListTimes -rm
 ```
 
+Look at the results with ParaView
+
+```bash
+paraFoam -builtin
+```
+
+Click `Apply`, go to the last time step and choose a field, e.g. `nuTilda`, `adjnuTilda` or `adjSensField`.
+
 ## Test
 
 After a change in the code, run from the root of this repository
@@ -134,7 +144,7 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs both unit cubes and compares the adjoint sensitivities with the finite differences. It takes about 20 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds both solvers from the source code, runs the three unit cubes and compares the adjoint sensitivities with the finite differences. It takes about 20 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 ## Reference
 
