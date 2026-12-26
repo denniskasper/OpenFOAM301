@@ -1,34 +1,31 @@
-FROM ubuntu:14.04
+FROM ubuntu:24.04
 
 ENV LANG=C.UTF-8
 
 RUN : \
   && apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  ca-certificates \
   wget \
   make \
-  software-properties-common \
+  sudo \
   gnuplot \
   && rm -rf /var/lib/apt/lists/*
 
+# the image comes with a user "ubuntu", which has the ID 1000 that foam should get
 RUN : \
+  && userdel --remove ubuntu \
   && useradd --user-group --create-home --shell /bin/bash foam \
   && echo "foam ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
 RUN : \
-  && sh -c "wget -O - http://dl.openfoam.org/gpg.key | apt-key add -" \
-  && add-apt-repository http://dl.openfoam.org/ubuntu \
+  && wget -O /etc/apt/trusted.gpg.d/openfoam.asc https://dl.openfoam.org/gpg.key \
+  && echo "deb http://dl.openfoam.org/ubuntu noble main" > /etc/apt/sources.list.d/openfoam.list \
+  && echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80retries \
   && apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-  openfoam30 \
+  openfoam14 \
   && rm -rf /var/lib/apt/lists/* \
-  && echo "source /opt/openfoam30/etc/bashrc" >> ~foam/.bashrc
-
-COPY --chown=foam ./applications /home/foam/applications
+  && echo "source /opt/openfoam14/etc/bashrc" >> ~foam/.bashrc
 
 USER foam
-
-RUN : \
-  && . /opt/openfoam30/etc/bashrc \
-  && wmake /home/foam/applications/solvers/incompressible/adjointLaplace \
-  && wmake /home/foam/applications/solvers/incompressible/adjointSpalartAllmaras

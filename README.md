@@ -2,18 +2,18 @@
 
 Masterthesis in [Computational Mechanics](https://www.ed.tum.de/en/ed/studies/degree-program/computational-mechanics-m-sc/) at [Technical University Munich](https://www.tum.de/).
 
-All examples have been tested with [OpenFoam-3.0.1](https://openfoam.org/version/3-0-1/) on [Ubuntu 14.04.6 LTS (Trusty Tahr)](https://releases.ubuntu.com/14.04/) . For convenience a docker image and startup script is provided.
+The thesis code was written for [OpenFoam-3.0.1](https://openfoam.org/version/3-0-1/). It is kept under the git tag `thesis-2016`. This branch moves it to [OpenFOAM 14](https://openfoam.org/version/14/) on Ubuntu 24.04. For convenience a docker image and startup script is provided.
+
+> **Work in progress:** the Docker image contains OpenFOAM 14, the two solvers are not ported yet.
 
 ## Build Instructions
 
-OS Manjaro Linux, Docker version 20.10.22
-
 Clone this repository an open the root location in a terminal.
 
-The following command will build a local Docker image called `openfoam/openfoam301`
+The following command will build a local Docker image called `openfoam/openfoam14`
 
 ```bash
-docker build -t openfoam/openfoam301 .
+docker build -t openfoam/openfoam14 .
 ```
 
 ## Getting Started
@@ -21,10 +21,24 @@ docker build -t openfoam/openfoam301 .
 Once build, start the container via the startup script
 
 ```bash
-./openfoam301-ubuntu
+./openfoam14-ubuntu
 ```
 
 which will start an interactive session in your Docker container with your current working directory on your local filesystem mounted as `/home/openfoam/` in your container. The container will be removed once you exit it.
+
+You can also run a single command. This one checks the mesh of the unit cube and changes no files
+
+```bash
+./openfoam14-ubuntu checkMesh -case run/unitCubeSpalartAllmaras
+```
+
+Expected output, at the end
+
+```bash
+Mesh OK.
+
+End
+```
 
 Test the solver
 

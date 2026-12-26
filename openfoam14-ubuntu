@@ -1,0 +1,134 @@
+#!/bin/sh
+#-------------------------------------------------------------------------------
+# License
+#     This program is free software: you can redistribute it and/or modify it
+#     under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     This program is distributed in the hope that it will be useful, but
+#     WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+#     or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+#     for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Script
+#     openfoam14-ubuntu
+#
+# Description
+#     Start script
+#
+#     Inspired from docker openfoam:
+#     Run script for an OpenFOAM 8 Docker image at:
+#     https://hub.docker.com/r/openfoam
+#
+#------------------------------------------------------------------------------
+Script=${0##*/}
+VER=14
+DOCKER_IMAGE="openfoam/openfoam${VER}"
+HOME_DIR='/home/openfoam'
+MOUNT_DIR=$(pwd)
+CUSTOM_XAUTH=""
+
+usage () {
+    exec 1>&2
+    while [ "$#" -ge 1 ]; do echo "$1"; shift; done
+    cat <<USAGE
+
+Usage: ${Script} [OPTIONS] [COMMAND]
+options:
+  -d | -dir            host directory mounted (defaults to current directory)
+  -x | -xhost          use custom X authority and give container host network
+  -h | -help           help
+
+Launches the OpenFOAM ${VER} Docker image.
+- Without a COMMAND it starts an interactive shell, otherwise it runs the
+  COMMAND and exits.
+- The directory is mounted as ${HOME_DIR}, so that case files are stored
+  permanently. Everything else is lost when the container exits.
+- Mounting the user's HOME directory is disallowed.
+- The '-xhost' option is useful when accessing the host via 'ssh -X'.
+  Only use it when strictly necessary: it gives the container full access to
+  the host network.
+
+Examples:
+    ${Script}
+    ${Script} checkMesh -case run/unitCubeSpalartAllmaras
+    ${Script} -d ${HOME}/OpenFOAM/${USER}-${VER}
+
+USAGE
+    exit 1
+}
+
+while [ "$#" -gt 0 ]
+do
+    case "$1" in
+    -d | -dir)
+        [ "$#" -ge 2 ] || usage "'$1' option requires an argument"
+        MOUNT_DIR=$2
+        shift 2
+        ;;
+    -x | -xhost)
+        CUSTOM_XAUTH=yes
+        shift
+        ;;
+    -h | -help)
+        usage
+        ;;
+    -*)
+        usage "Invalid option '$1'"
+        ;;
+    *)
+        break
+        ;;
+    esac
+done
+
+[ -d "$MOUNT_DIR" ] || usage "No directory exists: $MOUNT_DIR"
+MOUNT_DIR=$(cd "$MOUNT_DIR" && pwd -P)
+
+[ "$MOUNT_DIR" = "$(cd "$HOME" && pwd -P)" ] && \
+    usage "Mount directory cannot be the user's home directory" \
+          "Make a subdirectory and run from there, e.g." \
+          "    mkdir -p ${HOME}/OpenFOAM/$(id -un)-${VER}" \
+          "    ${Script} -d ${HOME}/OpenFOAM/$(id -un)-${VER}"
+
+# A command does not read ~/.bashrc, so set the OpenFOAM environment here.
+# The arguments are put aside, otherwise the OpenFOAM bashrc would read them.
+[ "$#" -gt 0 ] && set -- bash -c \
+    'cmd=("$@"); set --; . /opt/openfoam'"$VER"'/etc/bashrc; "${cmd[@]}"' bash "$@"
+
+# From here on "$@" collects the arguments of docker run
+set -- "$DOCKER_IMAGE" "$@"
+
+# Keyboard input only if started from a terminal, so that it also runs in scripts
+[ -t 0 ] && [ -t 1 ] && set -- -it "$@"
+
+# Windows, e.g. from gnuplot
+if [ -n "$CUSTOM_XAUTH" ]
+then
+    XAUTH_PATH=$(mktemp)
+    trap 'rm -f "$XAUTH_PATH"' EXIT
+
+    # Generate a custom X-authority file that allows any hostname
+    xauth nlist "$DISPLAY" | sed -e 's/^..../ffff/' | \
+        xauth -f "$XAUTH_PATH" nmerge -
+
+    set -- --net=host "$@"
+else
+    XAUTH_PATH=$XAUTHORITY
+fi
+
+[ -n "$DISPLAY" ] && set -- -e DISPLAY="$DISPLAY" \
+    -v /tmp/.X11-unix:/tmp/.X11-unix "$@"
+
+[ -f "$XAUTH_PATH" ] && set -- -e XAUTHORITY=/tmp/.Xauthority \
+    -v "$XAUTH_PATH":/tmp/.Xauthority:ro "$@"
+
+docker run --rm \
+    -u "$(id -u)":"$(id -g)" \
+    -v "$MOUNT_DIR":"$HOME_DIR" \
+    -w "$HOME_DIR" \
+    "$@"
