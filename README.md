@@ -122,6 +122,16 @@ The results are not tracked by git. To start again, delete them with
 foamListTimes -rm
 ```
 
+## Test
+
+After a change in the code, run from the root of this repository
+
+```bash
+./openfoam14-ubuntu run/Alltest
+```
+
+It builds both solvers from the source code, runs both unit cubes and compares the adjoint sensitivities with the finite differences. It takes about 20 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+
 ## Reference
 
 [1] Docker build process [CFDEngine1](https://github.com/CFDEngine/simple-openfoam-dockerfile/), [CFDEngine2](https://www.cfdengine.com/blog/how-to-install-openfoam-anywhere-with-docker)  
