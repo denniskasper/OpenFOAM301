@@ -26,7 +26,21 @@ volVectorField U
     mesh
 );
 
-#include "createPhi.H"
+// Flux from the velocity, the same as in sensitivityAnalysis.H. The file phi of
+// the flow solver is not used: it differs slightly, and it does not follow the
+// mesh when a node is moved.
+const surfaceScalarField phi
+(
+    IOobject
+    (
+        "phi",
+        runTime.name(),
+        mesh,
+        IOobject::NO_READ,
+        IOobject::NO_WRITE
+    ),
+    linearInterpolate(U) & mesh.Sf()
+);
 
 Info << "Reading field nut\n" << endl;
 
