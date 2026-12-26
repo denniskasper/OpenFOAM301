@@ -56,6 +56,7 @@ Launches the OpenFOAM ${VER} Docker image.
 Examples:
     ${Script}
     ${Script} blockMesh -case run/unitCubeSpalartAllmaras
+    ${Script} paraFoam -builtin -case run/unitCubeSpalartAllmaras
     ${Script} -d ${HOME}/OpenFOAM/${USER}-${VER}
 
 USAGE
@@ -106,7 +107,7 @@ set -- "$DOCKER_IMAGE" "$@"
 # Keyboard input only if started from a terminal, so that it also runs in scripts
 [ -t 0 ] && [ -t 1 ] && set -- -it "$@"
 
-# Windows, e.g. from gnuplot
+# Windows, e.g. from ParaView or gnuplot
 if [ -n "$CUSTOM_XAUTH" ]
 then
     XAUTH_PATH=$(mktemp)
@@ -126,6 +127,13 @@ fi
 
 [ -f "$XAUTH_PATH" ] && set -- -e XAUTHORITY=/tmp/.Xauthority \
     -v "$XAUTH_PATH":/tmp/.Xauthority:ro "$@"
+
+# Graphics card, ParaView hangs without it
+for device in /dev/dri/card* /dev/dri/renderD*
+do
+    [ -r "$device" ] && set -- --device "$device" \
+        --group-add "$(stat -c %g "$device")" "$@"
+done
 
 docker run --rm \
     -u "$(id -u)":"$(id -g)" \

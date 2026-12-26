@@ -25,6 +25,7 @@ RUN : \
   && apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   openfoam14 \
+  paraview \
   && rm -rf /var/lib/apt/lists/* \
   && echo "source /opt/openfoam14/etc/bashrc" >> ~foam/.bashrc
 

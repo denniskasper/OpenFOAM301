@@ -8,3 +8,4 @@ linux64*/
 /run/*/postProcessing/
 /run/*/sensitivityData*
 /run/*/log.*
+/run/*/*.foam
