@@ -119,8 +119,10 @@ The sensitivities are written to `sensitivityDataAdj.dat` (adjoint method) and `
 
 | point | adjoint | finite differences | relative error |
 |---|---|---|---|
-| 116 | -2.404e-05 | -2.400e-05 | 0.17 % |
-| 117 | 1.647e-05 | 1.645e-05 | 0.11 % |
+| 116 | -2.400e-05 | -2.400e-05 | 0.009 % |
+| 117 | 1.645e-05 | 1.645e-05 | 0.004 % |
+
+The thesis has 0.17 % and 0.11 % here. This came from the scheme `bounded Gauss linear` for the term T3b, which is now `Gauss linear`.
 
 Meshes and results are not tracked by git. To start again, delete them with
 
