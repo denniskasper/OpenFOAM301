@@ -34,3 +34,5 @@ const word objectiveFunction = optimizationProperties.lookup("objectiveFunction"
 // Get the case example
 const word caseExample = optimizationProperties.lookup("caseExample");
 
+// Test the adjoint equation in every cell
+const Switch cellTest = optimizationProperties.lookupOrDefault<Switch>("cellTest", false);

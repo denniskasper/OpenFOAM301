@@ -12,6 +12,10 @@
 maxErrorLaplace=0.001           # unitCubeLaplace
 maxErrorSpalartAllmaras=0.002   # unitCubeSpalartAllmaras, weak turbulence
 maxErrorTurbulent=0.0001        # unitCubeTurbulent, strong turbulence
+maxErrorCells=0.000001          # unitCubeTurbulent, the adjoint equation in every cell
+maxErrorPatches=0.001           # unitCubeTurbulent, all points of a patch, J from all cells
+
+patches="inlet outlet wall optPatch"
 
 [ -n "$WM_PROJECT_VERSION" ] || { echo "Start with: ./openfoam14-ubuntu run/Alltest"; exit 1; }
 
@@ -51,21 +55,48 @@ laplace()
     step blockMesh blockMesh && step adjointLaplace "$FOAM_USER_APPBIN/adjointLaplace"
 }
 
-# flow <case>: solve the flow, then run the adjoint solver
+# flow <case>: solve the flow
 flow()
 {
     cd "$work/run/$1" || return
     step "$1: blockMesh" blockMesh && step "$1: foamRun" foamRun || return
     local time; time=$(foamListTimes -latestTime)
     cp "$time/nuTilda" "$time/adjnuTilda"
-    step "$1: adjointSpalartAllmaras" "$FOAM_USER_APPBIN/adjointSpalartAllmaras"
+}
+
+# adjoint <case>: run the adjoint solver
+adjoint()
+{
+    cd "$work/run/$1" && step "$1: adjointSpalartAllmaras" "$FOAM_USER_APPBIN/adjointSpalartAllmaras"
+}
+
+# allPoints <patch>: copy of the turbulent cube, J from all cells, all points of this patch
+allPoints()
+{
+    cp -r "$work/run/unitCubeTurbulent" "$work/run/$1" &&
+    sed -i -e "s/^optimizationPatchNames .*/optimizationPatchNames ($1);/" \
+        -e "s/^caseExample .*/caseExample unitCubeAllCells;/" \
+        -e "s/^cellTest .*/cellTest yes;/" \
+        -e "s/^adjoint .*/adjoint all;/" \
+        -e "s/^finiteDifference .*/finiteDifference all;/" \
+        "$work/run/$1/constant/optimizationProperties"
+}
+
+turbulent()
+{
+    flow unitCubeTurbulent || return
+    local case pid pids=() ok=0
+    for case in $patches; do allPoints $case || return; done
+    for case in unitCubeTurbulent $patches; do ( adjoint $case ) & pids+=($!); done
+    for pid in "${pids[@]}"; do wait $pid || ok=1; done
+    return $ok
 }
 
 spalartAllmaras()
 {
     build adjointSpalartAllmaras || return
-    ( flow unitCubeSpalartAllmaras ) & local pid=$!
-    ( flow unitCubeTurbulent ) & local pidT=$!
+    ( flow unitCubeSpalartAllmaras && adjoint unitCubeSpalartAllmaras ) & local pid=$!
+    ( turbulent ) & local pidT=$!
     wait $pid; local ok=$?
     wait $pidT && return $ok
 }
@@ -82,7 +113,7 @@ check()
         { n++; if (abs($2) > size) size = abs($2); if (abs($2 - $4) > d) d = abs($2 - $4) }
         END {
             ok = !bad && n == points && size > 0 && 100*d <= limit*size
-            printf "%-6s  %-24s %11.6f %%   (limit %s %%)\n", ok ? "ok" : "FAILED", text, (size > 0 ? 100*d/size : 0), limit
+            printf "%-6s  %-24s %13.8f %%   (limit %s %%)\n", ok ? "ok" : "FAILED", text, (size > 0 ? 100*d/size : 0), limit
             exit !ok
         }' || fail=1
 }
@@ -107,6 +138,19 @@ echo "Adjoint against finite differences"
 check unitCubeLaplace         $maxErrorLaplace         25 fdL adjL
 check unitCubeSpalartAllmaras $maxErrorSpalartAllmaras  9 fdS adjS
 check unitCubeTurbulent       $maxErrorTurbulent       25 fdT adjT
+
+echo
+echo "Turbulent cube with J from all cells"
+awk 'NR > 1 { print $1, $6 }' inlet/cellTest.dat > fdC
+awk 'NR > 1 { print $1, $5 }' inlet/cellTest.dat > adjC
+check "adjoint equation" $maxErrorCells 216 fdC adjC
+for patch in $patches
+do
+    values $patch/sensitivityDataFD.dat 1e-06 > fd
+    values $patch/sensitivityDataAdj.dat 1e-06 > adj
+    points=49; [ $patch = wall ] && points=133
+    check "points of $patch" $maxErrorPatches $points fd adj
+done
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"

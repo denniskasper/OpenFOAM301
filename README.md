@@ -146,7 +146,16 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs the three unit cubes and compares the adjoint sensitivities with the finite differences. It takes about 20 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds both solvers from the source code, runs the three unit cubes and compares the adjoint sensitivities with the finite differences. It then runs the turbulent cube again with an objective function that uses all cells, for all points of all patches. It takes about 25 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+
+One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
+
+```bash
+caseExample             unitCubeAllCells;
+cellTest                yes;
+```
+
+The solver then writes `cellTest.dat` and the field `cellTestError` for ParaView, in percent of the largest source term.
 
 ## Reference
 

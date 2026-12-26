@@ -37,7 +37,10 @@ eps                     1e-12;
 relaxFac                0.7;
 
 // Case
-caseExample             unitCubeSpalartAllmaras; // unitCubeSpalartAllmaras, airFoil2D, wing3D or channel
+caseExample             unitCubeSpalartAllmaras; // unitCubeSpalartAllmaras, unitCubeAllCells, airFoil2D, wing3D or channel
+
+// Test the adjoint equation in every cell, writes cellTest.dat
+cellTest                no;
 
 // Objective Function
 objectiveFunction       artificial;  // artificial, coupling or force

@@ -74,6 +74,8 @@ int main(int argc, char *argv[])
     Info << "\n// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //" << endl;
     Info << "// * * * * * * * * * *       Sensitivity analysis        * * * * * * * * * * //\n" << endl;
     
+    #include "cellTest.H"
+
     #include "adjointMethod.H"
     
     #include "FDMethod.H"

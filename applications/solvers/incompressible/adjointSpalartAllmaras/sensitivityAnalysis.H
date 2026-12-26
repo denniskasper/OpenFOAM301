@@ -216,6 +216,14 @@ scalar calcnuTildaFD
         else if(caseExample.match("unitCubeSpalartAllmaras"))
         {
             toReturn = nuTilda[nuTilda.size() - 1];    
+        }
+        else if(caseExample.match("unitCubeAllCells"))
+        {
+            // All cells, each with a different weight between 0 and 2
+            forAll(nuTilda, cI)
+            {
+                toReturn += (1.0 + Foam::sin(3.7*cI))*nuTilda[cI];
+            }
         }        
     }
     else if(objectiveFunction.match("coupling"))
