@@ -25,7 +25,7 @@ import numpy as np
 
 profile = '2412'        # camber 2 %, at 40 % of the length, thickness 12 %
 angle = 3               # direction of the wind in degrees, the same as in 0/U and system/controlDict
-radius = 100            # of the outer circle
+radius = 400            # of the outer circle
 blend = 0.5             # distance from the wing where a line is halfway turned to the circle
 outletAngle = 60        # the outlet is the part of the circle up to this angle on both sides of the wind
 
@@ -33,11 +33,11 @@ sizes = {
     'coarse': dict(
         side=64,        # cells on the upper side, and on the lower side
         trailing=12,    # cells on the half circle at the trailing edge
-        normal=60,      # cells from the wing to the circle
+        normal=66,      # cells from the wing to the circle
         first=2e-5,     # height of the first cell at the wing
         nose=2e-3,      # length of the cells at the nose
     ),
-    'fine': dict(side=160, trailing=24, normal=110, first=5e-6, nose=5e-4),
+    'fine': dict(side=160, trailing=24, normal=120, first=5e-6, nose=5e-4),
 }
 
 heights = []    # of the bumps in constant/optimizationProperties, from the file

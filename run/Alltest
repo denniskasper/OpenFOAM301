@@ -217,7 +217,7 @@ spalartAllmaras()
     ( flow unitCubeSkewed && terms unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && terms channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
     ( flow channelBump && full channelBump 5e-5 1e-12 && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
-    ( flow wing2D && { optimize wing2D & pid=$!; forces wing2D && full wing2D 1e-6 1e-11 && wait $pid; } ) & pids+=($!)
+    ( flow wing2D && { optimize wing2D & pid=$!; forces wing2D && full wing2D 1e-6 1e-12 && wait $pid; } ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
