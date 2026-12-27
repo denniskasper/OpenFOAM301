@@ -217,7 +217,7 @@ scalar calcnuTildaFD
         {
             toReturn = nuTilda[nuTilda.size() - 1];    
         }
-        else if(caseExample.match("unitCubeAllCells"))
+        else if(caseExample.match("allCells"))
         {
             // All cells, each with a different weight between 0 and 2
             forAll(nuTilda, cI)

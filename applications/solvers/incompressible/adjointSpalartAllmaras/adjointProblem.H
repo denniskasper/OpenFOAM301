@@ -89,7 +89,7 @@ if(objectiveFunction.match("artificial"))
         // Set the source term value of the last cell to -1
         sourceCoeff[sourceCoeff.size() - 1] = scalar(-1.0);   
     }
-    else if(caseExample.match("unitCubeAllCells"))
+    else if(caseExample.match("allCells"))
     {
         // All cells, each with a different weight between 0 and 2
         forAll(sourceCoeff, cI)

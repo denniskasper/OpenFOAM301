@@ -18,7 +18,7 @@ if (cellTest)
     const scalarField initNuTilda = nuTilda.primitiveField();
 
     // Change of nuTilda
-    const scalar cellStep = 1e-5*gMax(initNuTilda);
+    const scalar cellStep = 1e-6*gMax(initNuTilda);
 
     // Relative error in percent of the largest source, to look at in ParaView
     volScalarField cellTestError

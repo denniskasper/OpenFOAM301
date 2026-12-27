@@ -75,6 +75,8 @@ Follow [thesis](./thesis/thesis_dennis_kasper.pdf) chapter six (p. 25) for the u
 
 The case `unitCubeTurbulent` works the same way. It is the same cube with stronger turbulence: the turbulent viscosity is 6 to 24 times the viscosity of the fluid, instead of at most 0.05 times. This shows errors in the turbulence terms that the first cube cannot show.
 
+The case `channelSmall` is a 2D flow between two walls, a short and coarse version of the channel in chapter 7.2 of the thesis (600 cells). It takes 1 second for the flow (467 iterations) and about 20 seconds for `adjointSpalartAllmaras`, because it moves all 84 points of the walls for the finite differences.
+
 Start the container and go to the case
 
 ```bash
@@ -146,12 +148,12 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs the three unit cubes and compares the adjoint sensitivities with the finite differences. It then runs the turbulent cube again with an objective function that uses all cells, for all points of all patches. It takes about 25 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds both solvers from the source code, runs the three unit cubes and the small channel and compares the adjoint sensitivities with the finite differences. The turbulent cube and the small channel run with an objective function that uses all cells, for all points of all patches. It takes about 40 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
 
 ```bash
-caseExample             unitCubeAllCells;
+caseExample             allCells;
 cellTest                yes;
 ```
 
