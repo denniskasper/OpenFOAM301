@@ -60,7 +60,7 @@ boundary	// keyword
         );
     }
 
-    wall
+    walls
     {
         type wall;
         faces

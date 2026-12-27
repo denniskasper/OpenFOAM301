@@ -59,7 +59,7 @@ boundary
             (2 6 5 1)
         );
     }
-    wall
+    walls
     {
         type wall;
         faces

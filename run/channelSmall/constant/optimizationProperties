@@ -16,7 +16,7 @@ FoamFile
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 // Optimization patch names
-optimizationPatchNames  (wall);  // (patch1 patch2 ...)
+optimizationPatchNames  (walls);  // (patch1 patch2 ...)
 
 // Parameter for step size study
 stepStart               1e-5;

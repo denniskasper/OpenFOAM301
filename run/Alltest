@@ -93,8 +93,8 @@ spalartAllmaras()
     build adjointSpalartAllmaras || return
     local pid pids=() ok=0
     ( flow unitCubeSpalartAllmaras && adjoint unitCubeSpalartAllmaras ) & pids+=($!)
-    ( flow unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet wall optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
-    ( flow channelSmall && allPoints channelSmall inlet outlet wall ) & pids+=($!)
+    ( flow unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
+    ( flow channelSmall && allPoints channelSmall inlet outlet walls ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -154,9 +154,9 @@ checkAll()
     done
 }
 
-checkAll unitCubeTurbulent 1e-06 216 $maxErrorPatches inlet:49 outlet:49 wall:133 optPatch:49
+checkAll unitCubeTurbulent 1e-06 216 $maxErrorPatches inlet:49 outlet:49 walls:133 optPatch:49
 echo
-checkAll channelSmall 1e-05 600 $maxErrorChannel inlet:62 outlet:62 wall:84
+checkAll channelSmall 1e-05 600 $maxErrorChannel inlet:62 outlet:62 walls:84
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"
