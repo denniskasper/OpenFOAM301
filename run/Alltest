@@ -16,6 +16,7 @@ maxErrorCells=0.00002           # J from all cells, the adjoint equation in ever
 maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all points of a patch
 maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points of a patch
 maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
+maxErrorBumps=0.0001            # channelBump, J from all cells, heights of the bumps
 
 # channelSmall, points of the upper, the lower and the upper wall
 selectedPoints="632 2 1283"
@@ -114,7 +115,7 @@ spalartAllmaras()
     ( flow unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
     ( flow unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
-    ( flow channelBump && allPoints channelBump inlet outlet walls ) & pids+=($!)
+    ( flow channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -191,6 +192,9 @@ done
 
 echo
 checkAll channelBump 1e-05 600 $maxErrorChannel inlet:62 outlet:62 walls:84
+awk 'NR > 1 { print $1, $3 }' channelBump/sensitivityDataBumpsFD.dat > fd
+awk 'NR > 1 { print $1, $3 }' channelBump/sensitivityDataBumpsAdj.dat > adj
+check "heights of the bumps" $maxErrorBumps 3 fd adj
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"

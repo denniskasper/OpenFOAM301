@@ -81,6 +81,8 @@ The case `channelSmall` is a 2D flow between two walls, a short and coarse versi
 
 The case `channelBump` is the same channel with a smooth bump on the lower wall, 0.3 m high. The wall is curved, the mesh is tilted by up to 12 degrees and the air flows backwards behind the bump.
 
+This case also shows how to use bumps as shape parameters. A bump is one number, its height, and it moves many mesh points together. Set `adjoint` and `finiteDifference` to `bumps` in `constant/optimizationProperties` and list the bumps there. The results are in `sensitivityDataBumpsAdj.dat` and `sensitivityDataBumpsFD.dat`, and the movement of the mesh is in the fields `bump0`, `bump1`, ... for ParaView. The velocity is held, so this is not yet the full change of the objective function.
+
 Start the container and go to the case
 
 ```bash

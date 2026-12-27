@@ -38,6 +38,7 @@ using namespace Foam;
 #include "nonOrthogonalPart.H"
 #include "navierStokes.H"
 #include "sensitivityAnalysis.H"
+#include "bumps.H"
 
 
 int main(int argc, char *argv[])
@@ -80,6 +81,8 @@ int main(int argc, char *argv[])
     #include "adjointMethod.H"
     
     #include "FDMethod.H"
+
+    #include "bumpMethod.H"
 
     Info << "// * * * * * * * * * *     End sensitivity analysis      * * * * * * * * * * //" << endl;
     Info << "// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //\n" << endl;

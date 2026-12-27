@@ -23,9 +23,21 @@ stepStart               1e-5;
 stepStop                1e-5;
 stepSize                1e+1;
 
-// Analysis for (all selective none) nodes
-adjoint                 all;
-finiteDifference        all;
+// Analysis for (all selective none) nodes or for bumps
+adjoint                 bumps;
+finiteDifference        bumps;
+
+// Shape parameters: the heights of these bumps on the optimization patches.
+// Only the part of the wall moves that faces the direction.
+bumps
+(
+    { centre 5; width 4; direction (0 1 0); }   // height of the bump that is already there
+    { centre 7; width 2; direction (0 1 0); }   // behind it
+    { centre 4; width 3; direction (0 -1 0); }  // on the upper wall
+);
+
+// The mesh moves along with the wall, up to this distance from the wall
+bumpDistance            0.3;
 
 // Select the global IDs
 globalIDsAdj            ();
