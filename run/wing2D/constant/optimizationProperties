@@ -1,0 +1,71 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  3.0.1                                 |
+|   \\  /    A nd           | Web:      www.OpenFOAM.org                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      optimizationProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Optimization patch names
+optimizationPatchNames  (wing);   // (patch1 patch2 ...)
+
+// Parameter for step size study
+stepStart               1e-6;
+stepStop                1e-6;
+stepSize                1e+1;
+
+// Analysis for (all selective none) nodes or for bumps
+adjoint                 bumps;
+finiteDifference        none;
+
+// Shape parameters: the heights of these bumps on the optimization patches.
+// Only the part of the wall moves that faces the direction.
+bumps
+(
+    { centre 0.3; width 0.5; direction (0 1 0); }    // upper side, in front
+    { centre 0.7; width 0.4; direction (0 1 0); }    // upper side, behind
+    { centre 0.35; width 0.5; direction (0 -1 0); }  // lower side
+);
+
+// The mesh moves along with the wall, up to this distance from the wall
+bumpDistance            0.3;
+
+// Select the global IDs
+globalIDsAdj            ();
+globalIDsFD             ();
+
+// Sultion criteria
+maxItr                  2000;
+eps                     1e-14;
+relaxFac                0.3;
+
+// Case
+caseExample             allCells; // unitCubeSpalartAllmaras, allCells, airFoil2D, wing3D or channel
+
+// Test the adjoint equation in every cell, writes cellTest.dat
+cellTest                no;
+
+// Test the derivative of every single term T1 to T5, writes termTest.dat
+termTest                no;
+
+// Solve the adjoint of the flow and of the turbulence together. Then finiteDifference does not fit,
+// because it holds the flow. Compare with foamRun on a moved mesh instead, see run/Alltest
+fullAdjoint             yes;
+fullAdjointTolerance    1e-9;
+
+// Objective Function
+objectiveFunction       artificial;  // artificial, coupling or force
+
+// Direction of vector
+vector                  (1.0 1.0 0.0);
+
+// ************************************************************************* //

@@ -83,7 +83,7 @@ The case `channelBump` is the same channel with a smooth bump on the lower wall,
 
 This case also shows how to use bumps as shape parameters. A bump is one number, its height, and it moves many mesh points together. Set `adjoint` and `finiteDifference` to `bumps` in `constant/optimizationProperties` and list the bumps there. The results are in `sensitivityDataBumpsAdj.dat` and `sensitivityDataBumpsFD.dat`, and the movement of the mesh is in the fields `bump0`, `bump1`, ... for ParaView. The velocity and the flux are held, so this is not the full change of the objective function.
 
-For the full change, set `fullAdjoint yes;` and `finiteDifference none;`. The solver then solves the adjoint equations of the velocity, the pressure, the flux and the turbulence together. This takes 123 steps and less than a second. The sensitivities for the three bumps are
+For the full change, set `fullAdjoint yes;` and `finiteDifference none;`. The solver then solves the adjoint equations of the velocity, the pressure, the flux and the turbulence together. This takes 31 steps and less than a second. The sensitivities for the three bumps are
 
 | bump | flow held | full change | new simulations with `foamRun` |
 |---|---|---|---|
@@ -91,7 +91,29 @@ For the full change, set `fullAdjoint yes;` and `finiteDifference none;`. The so
 | 1 | -0.0027528 | -0.0229294 | -0.0229294 |
 | 2 | -0.0115056 | 0.0031952 | 0.0031952 |
 
-The solver entries `adjU` and `adjp` are needed in `system/fvSolution`.
+The case `wing2D` is the wing NACA 2412 in the wind, 1 m long, 20 m/s, 3 degrees, Reynolds number 2 million. The mesh is a ring around the wing, the outer circle has a radius of 100 m. A Python script creates it instead of `blockMesh`. Inside the container, go to `run/wing2D` and start
+
+```bash
+python3 system/makeMesh.py
+foamRun
+```
+
+The flow converges in 440 iterations (3 seconds). The lift coefficient is 0.550 and the drag coefficient 0.0118, in `postProcessing/forceCoeffs`. `python3 system/makeMesh.py fine` creates a finer mesh (37840 instead of 8400 cells), with 0.550 and 0.0109. Then
+
+```bash
+cp 440/nuTilda 440/adjnuTilda
+adjointSpalartAllmaras
+```
+
+solves all adjoint equations together, in about 160 steps and 4 seconds. The sensitivities for three bumps on the wing are
+
+| bump | adjoint | new simulations with `foamRun` |
+|---|---|---|
+| 0 | 1.40673 | 1.40668 |
+| 1 | 0.58292 | 0.58292 |
+| 2 | 0.73102 | 0.73105 |
+
+The objective function is still the test function with `nuTilda` of all cells, not lift and drag.
 
 Start the container and go to the case
 
@@ -173,7 +195,7 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs the four unit cubes and the two small channels and compares the adjoint sensitivities with the finite differences. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about one minute and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds both solvers from the source code, runs the four unit cubes, the two small channels and the wing and compares the adjoint sensitivities with the finite differences. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about one minute and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
 
@@ -190,7 +212,9 @@ The same test checks the derivatives with respect to the velocity (only in T2 an
 
 The equations of the flow are in `flowEquations.H`. It contains the derivatives with respect to `U`, `p`, `phi` and `nuTilda`. The derivative with respect to the mesh is computed with a small movement of the points. The adjoint of `div(phi,U)` is only written for `upwind`, `linearUpwind` and `linearUpwindV`. With other schemes it stops with an error message. `termTest` also checks them and writes `flowTestP.dat`, `flowTestU.dat`, `flowTestPhi.dat` and `flowTestNuTilda.dat`: the derivatives, the momentum equation and its coefficient 1/A against the matrix of OpenFOAM, and the flux against `phi` of `foamRun`.
 
-The file `fullAdjoint.H` solves all adjoint equations together. The last test of `Alltest` compares it with six new simulations with `foamRun`: three bumps, each a bit higher and a bit lower. One of them changes the inlet. Tested are the walls, the inlet and the outlet of `channelBump`, without wall functions and with an objective function of `nuTilda`. Lift and drag are not possible yet.
+The file `fullAdjoint.H` solves all adjoint equations together. It uses GMRES with a simplified matrix (`coupledMatrix.H`), where a cell only knows its direct neighbours. The simplified matrix only changes the number of steps, not the result. With `fullAdjointFill` in `constant/optimizationProperties` more entries are kept in it (default 4). GMRES stores `fullAdjointVectors` steps (default 200) before it starts again.
+
+The last test of `Alltest` compares it with six new simulations with `foamRun`, for `channelBump` and for `wing2D`: three bumps, each a bit higher and a bit lower. One of them changes the inlet of the channel. Tested are walls, inlet and outlet, without wall functions and with an objective function of `nuTilda`. Lift and drag are not possible yet, and it does not run in parallel.
 
 ## Reference
 
@@ -200,4 +224,5 @@ The file `fullAdjoint.H` solves all adjoint equations together. The last test of
 
 ## ToDo
 
-- [ ] Add NACA 2412 Airfoil and ONERA M6 Wing examples
+- [x] Add NACA 2412 Airfoil example
+- [ ] Add ONERA M6 Wing example

@@ -1,7 +1,7 @@
 #!/bin/bash
 #-------------------------------------------------------------------------------
-# Builds both solvers from the source code in this repository, runs the cubes and
-# the small channels and compares the adjoint sensitivities with the finite differences.
+# Builds both solvers from the source code in this repository, runs the cubes, the small
+# channels and the wing and compares the adjoint sensitivities with the finite differences.
 # Works on a copy, no file is changed here.
 #
 # Start from the root of the repository:
@@ -21,6 +21,7 @@ maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points o
 maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
 maxErrorBumps=0.0001            # channelBump, J from all cells, heights of the bumps
 maxErrorFull=0.0005             # channelBump, flow and turbulence together, against simulations with foamRun
+maxErrorWing=0.01               # wing2D, the same
 
 # channelSmall, points of the upper, the lower and the upper wall
 selectedPoints="632 2 1283"
@@ -32,7 +33,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -r "$root/applications" "$work"
 mkdir "$work/run"
-for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent unitCubeSkewed channelSmall channelBump
+for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent unitCubeSkewed channelSmall channelBump wing2D
 do
     mkdir "$work/run/$case"
     for dir in 0 constant system
@@ -63,11 +64,17 @@ laplace()
     step blockMesh blockMesh && step adjointLaplace "$FOAM_USER_APPBIN/adjointLaplace"
 }
 
-# flow <case>: solve the flow
+# flow <case>: create the mesh and solve the flow
 flow()
 {
     cd "$work/run/$1" || return
-    step "$1: blockMesh" blockMesh && step "$1: foamRun" foamRun || return
+    if [ -f system/makeMesh.py ]
+    then
+        step "$1: makeMesh.py" python3 system/makeMesh.py && step "$1: checkMesh" checkMesh || return
+    else
+        step "$1: blockMesh" blockMesh || return
+    fi
+    step "$1: foamRun" foamRun || return
     local time; time=$(foamListTimes -latestTime)
     cp "$time/nuTilda" "$time/adjnuTilda"
 }
@@ -123,11 +130,12 @@ terms()
     adjoint "$1.terms"
 }
 
-# full <case>: adjoint of the flow and the turbulence together, and new simulations with higher and lower bumps.
-# The second bump is moved to the inlet, so that the inlet changes too
+# full <case> <step> <limit>: adjoint of the flow and the turbulence together, and new simulations with
+# higher and lower bumps. They stop at this limit of the residuals.
+# In channelBump, the second bump is moved to the inlet, so that the inlet changes too
 full()
 {
-    local case=$1 time bump sign copy pid pids=() ok=0
+    local case=$1 height=$2 limit=$3 time bump sign copy pid pids=() ok=0
     cd "$work/run/$case" && time=$(foamListTimes -latestTime) && cp -r . "../$case.full" || return
     sed -i -e "s/^fullAdjoint .*/fullAdjoint yes;/" \
         -e "s/centre 7; width 2;/centre 0; width 4;/" \
@@ -143,10 +151,10 @@ full()
             mkdir "$copy" && cp -r "$work/run/$case"/{constant,system} "$copy" && cp -r "$work/run/$case/$time" "$copy/0" || return
             # the flux belongs to the old mesh
             rm -r "$copy/0/phi" "$copy/0/uniform"
-            sed -i -E 's/^(\s*)(p|U|nuTilda)(\s+)1e-8;/\1\2\31e-12;/' "$copy/system/fvSolution"
-            sed -i 's/^writeInterval .*/writeInterval 2000;/' "$copy/system/controlDict"
+            sed -i -E 's/^(\s*)(p|U|nuTilda)(\s+)1e-[0-9]+;/\1\2\3'$limit';/' "$copy/system/fvSolution"
+            sed -i -e 's/^writeInterval .*/writeInterval 5000;/' -e 's/^writePrecision .*/writePrecision 15;/' "$copy/system/controlDict"
             # new points = old points + step * movement of the bump
-            awk -v h="${sign}5e-5" '
+            awk -v h="$sign$height" '
                 { line = $0; gsub(/[()]/, " ") }
                 line !~ /^\([^ ]+ [^ ]+ [^ ]+\)$/ { if (NR != FNR) print line; next }
                 NR == FNR { x[n] = $1; y[n] = $2; z[n++] = $3; next }
@@ -174,7 +182,8 @@ spalartAllmaras()
     ( flow unitCubeTurbulent && terms unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
     ( flow unitCubeSkewed && terms unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && terms channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
-    ( flow channelBump && full channelBump && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
+    ( flow channelBump && full channelBump 5e-5 1e-12 && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
+    ( flow wing2D && full wing2D 1e-6 1e-11 ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -300,13 +309,21 @@ awk 'NR > 1 { print $1, $3 }' channelBump/sensitivityDataBumpsAdj.dat > adj
 check "heights of the bumps" $maxErrorBumps 3 fd adj
 
 echo
-echo "channelBump, flow and turbulence together, against simulations with foamRun"
-for bump in 0 1 2
-do
-    echo "$bump $(objective channelBump.bump$bump+) $(objective channelBump.bump$bump-)"
-done | awk '{ printf "%s %.12g\n", $1, ($2 - $3)/1e-4 }' > fd
-awk 'NR > 1 { print $1, $3 }' channelBump.full/sensitivityDataBumpsAdj.dat > adj
-check "heights of the bumps" $maxErrorFull 3 fd adj
+# checkFull <case> <step> <limit>: results of full
+checkFull()
+{
+    local bump
+    for bump in 0 1 2
+    do
+        echo "$bump $(objective $1.bump$bump+) $(objective $1.bump$bump-)"
+    done | awk -v h=$2 '{ printf "%s %.12g\n", $1, ($2 - $3)/(2*h) }' > fd
+    awk 'NR > 1 { print $1, $3 }' $1.full/sensitivityDataBumpsAdj.dat > adj
+    check "$1" $3 3 fd adj
+}
+
+echo "Flow and turbulence together, against simulations with foamRun"
+checkFull channelBump 5e-5 $maxErrorFull
+checkFull wing2D 1e-6 $maxErrorWing
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"
