@@ -142,6 +142,28 @@ void SpalartAllmarasBCM<BasicMomentumTransportModel>::correctGamma()
         gamma_.primitiveFieldRef() =
             pos0(this->mesh_.C().primitiveField().component(vector::X) - xTransition_);
     }
+    else if (transition_ == "BCM")
+    {
+        const scalarField nu(this->nu()().primitiveField());
+        const scalarField Omega
+        (
+            ::sqrt(2.0)*mag(skew(fvc::grad(this->U_)().primitiveField()))
+        );
+        const scalarField ReTheta
+        (
+            sqr(this->y()().primitiveField())*Omega/(2.193*nu)
+        );
+        const scalar ReThetac = 803.73*::pow(Tu_ + 0.6067, -1.027);
+
+        // 1. starts the turbulence, 2. keeps it on where there is turbulence
+        gamma_.primitiveFieldRef() =
+            1
+          - exp
+            (
+              - sqrt(max(ReTheta - ReThetac, scalar(0))/(chi1_*ReThetac))
+              - sqrt(max(this->nut_.primitiveField(), scalar(0))/(chi2_*nu))
+            );
+    }
 }
 
 
@@ -228,12 +250,20 @@ SpalartAllmarasBCM<BasicMomentumTransportModel>::SpalartAllmarasBCM
     ),
 
     transition_(this->typeDict(type).lookup("transition")),
-    xTransition_(this->typeDict(type).template lookupOrDefault<scalar>("xTransition", 0))
+    xTransition_(this->typeDict(type).template lookupOrDefault<scalar>("xTransition", 0)),
+    Tu_
+    (
+        transition_ == "BCM"
+      ? this->typeDict(type).template lookup<scalar>("Tu")
+      : scalar(0)
+    ),
+    chi1_(this->typeDict(type).template lookupOrDefault<scalar>("chi1", 0.002)),
+    chi2_(this->typeDict(type).template lookupOrDefault<scalar>("chi2", 0.02))
 {
-    if (transition_ != "off" && transition_ != "fixed")
+    if (transition_ != "off" && transition_ != "fixed" && transition_ != "BCM")
     {
         FatalIOErrorInFunction(this->typeDict(type))
-            << "transition is " << transition_ << ", choose off or fixed"
+            << "transition is " << transition_ << ", choose off, fixed or BCM"
             << exit(FatalIOError);
     }
 
@@ -260,6 +290,9 @@ bool SpalartAllmarasBCM<BasicMomentumTransportModel>::read()
         Cs_.readIfPresent(this->typeDict());
 
         this->typeDict().readIfPresent("xTransition", xTransition_);
+        this->typeDict().readIfPresent("Tu", Tu_);
+        this->typeDict().readIfPresent("chi1", chi1_);
+        this->typeDict().readIfPresent("chi2", chi2_);
 
         return true;
     }

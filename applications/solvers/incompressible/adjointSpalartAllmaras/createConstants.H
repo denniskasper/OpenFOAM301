@@ -70,6 +70,17 @@ dimensionedScalar cw3
     2.0
 );
 
+// With the transition BCM gamma changes with the flow. These derivatives are missing, so stop here
+if
+(
+    mesh.foundObject<volScalarField>("gamma")
+ && turbulence->subOrEmptyDict("RAS").lookupOrDefault<word>("transition", "off") == "BCM"
+)
+{
+    FatalErrorInFunction
+        << "The adjoint has no derivatives for transition BCM, choose off or fixed" << exit(FatalError);
+}
+
 // The production T2 has the factor cb1*gamma. The turbulence model SpalartAllmarasBCM has the field gamma:
 // 0 = laminar, 1 = turbulent. With the model SpalartAllmaras of OpenFOAM gamma is 1 everywhere.
 // gamma belongs to the cells and does not change with the flow or with the shape.

@@ -36,15 +36,29 @@ Description
 
         off     1 in all cells, the same as SpalartAllmaras
         fixed   0 in front of xTransition, 1 behind. x is the centre of a cell
+        BCM     from the flow. Tu is the turbulence of the wind in percent:
+
+        gamma = 1 - exp(-sqrt(T1) - sqrt(T2))
+        T1 = max(ReTheta - ReThetac, 0)/(chi1*ReThetac)
+        T2 = nut/(chi2*nu)
+        ReTheta = sqr(y)*Omega/(2.193*nu)
+        ReThetac = 803.73*pow(Tu + 0.6067, -1.027)
+
+    With BCM, nuTilda at the inlet must be 0.015*nu to 0.025*nu.
 
     The field gamma is written with the results. The solver
-    adjointSpalartAllmaras uses it too.
+    adjointSpalartAllmaras uses it for off and fixed. It has no derivatives
+    of gamma for BCM yet.
 
     Reference:
     \verbatim
         Spalart, P.R., & Allmaras, S.R. (1994).
         A one-equation turbulence model for aerodynamic flows.
         La Recherche Aerospatiale, 1, 5-21.
+
+        Cakmakcioglu, S.C., Bas, O., Mura, R., & Kaynak, U. (2020).
+        A revised one-equation transitional model for external aerodynamics.
+        AIAA Paper 2020-2706.
     \endverbatim
 
     The model is implemented without the trip-term and hence the ft2 term is
@@ -71,7 +85,10 @@ Description
             kappa       0.41;
 
             transition  fixed;      // no default
-            xTransition 0;          // in m
+            xTransition 0;          // in m, only for fixed
+            Tu          0.1;        // in percent, only for BCM, no default
+            chi1        0.002;
+            chi2        0.02;
         }
     \endverbatim
 
@@ -136,6 +153,13 @@ protected:
 
             //- fixed: laminar in front of this x, in m
             scalar xTransition_;
+
+            //- Turbulence of the wind in percent, for BCM
+            scalar Tu_;
+
+            //- Constants of BCM
+            scalar chi1_;
+            scalar chi2_;
 
 
     // Protected Member Functions
