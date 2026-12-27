@@ -47,8 +47,8 @@ Description
     With BCM, nuTilda at the inlet must be 0.015*nu to 0.025*nu.
 
     The field gamma is written with the results. The solver
-    adjointSpalartAllmaras uses it for off and fixed. It has no derivatives
-    of gamma for BCM yet.
+    adjointSpalartAllmaras uses it for off and fixed. For BCM it computes
+    gamma and its derivatives with the same formulas in transition.H.
 
     Reference:
     \verbatim

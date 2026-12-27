@@ -35,7 +35,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -r "$root/applications" "$work"
 mkdir "$work/run"
-for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent unitCubeSkewed channelSmall channelBump wing2D
+for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent unitCubeSkewed channelSmall channelBump flatPlate wing2D
 do
     mkdir "$work/run/$case"
     for dir in 0 constant system
@@ -85,7 +85,7 @@ flow()
 }
 
 # model <case> <new case> <transition> <x>: copy of a case with the model SpalartAllmarasBCM.
-# With the transition "fixed" the flow is laminar in front of x
+# With the transition "fixed" the flow is laminar in front of x. "BCM; Tu ..." finds the place by itself
 model()
 {
     cp -r "$work/run/$1" "$work/run/$2"
@@ -194,7 +194,7 @@ full()
 forces()
 {
     local name pid pids=() ok=0
-    for name in lift drag
+    for name in ${2:-lift drag}
     do
         cp -r "$work/run/$1" "$work/run/$1.$name" || return
         # both directions are in the file, one of them is a comment. Keep only this one
@@ -228,6 +228,8 @@ spalartAllmaras()
     model unitCubeTurbulent unitCubeOff off 0
     model unitCubeTurbulent unitCubeFront fixed 0.5
     model wing2D wing2DFront fixed 0.3
+    # these numbers have no meaning for a real flow. They only make gamma different in many cells
+    model unitCubeTurbulent unitCubeBCM "BCM; Tu 320; chi1 1; chi2 100" 0
     local pids=() ok=0
     ( flow unitCubeOff ) & pids+=($!)
     ( flow unitCubeFront && terms unitCubeFront && allPoints unitCubeFront inlet outlet walls optPatch ) & pids+=($!)
@@ -237,6 +239,8 @@ spalartAllmaras()
     ( flow channelSmall && terms channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
     ( flow channelBump && full channelBump 5e-5 1e-12 && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
     ( flow wing2D && { optimize wing2D & pid=$!; forces wing2D && full wing2D 1e-6 1e-12 && wait $pid; } ) & pids+=($!)
+    ( flow unitCubeBCM && terms unitCubeBCM && allPoints unitCubeBCM inlet outlet walls optPatch ) & pids+=($!)
+    ( flow flatPlate && forces flatPlate drag && full flatPlate 1e-7 1e-12 ) & pids+=($!)
     ( flow wing2DFront && forces wing2DFront && full wing2DFront 1e-6 1e-12 ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
@@ -370,6 +374,9 @@ echo
 echo "The same, laminar in front of x = 0.5"
 checkAll unitCubeFront 1e-06 216 648 756 $maxErrorPatches inlet:49 outlet:49 walls:133 optPatch:49
 echo
+echo "The same, gamma from the flow (transition BCM)"
+checkAll unitCubeBCM 1e-06 216 648 756 $maxErrorPatches inlet:49 outlet:49 walls:133 optPatch:49
+echo
 checkAll unitCubeSkewed 1e-06 216 648 756 $maxErrorSkewed inlet:49 outlet:49 walls:133 optPatch:49
 echo
 checkAll channelSmall 1e-05 600 1200 1250 $maxErrorChannel inlet:62 outlet:62 walls:84
@@ -406,21 +413,27 @@ echo "Flow and turbulence together, against simulations with foamRun"
 checkFull channelBump 5e-5 $maxErrorFull
 checkFull wing2D 1e-6 $maxErrorWing
 checkFull wing2DFront 1e-6 $maxErrorWing
+checkFull flatPlate 1e-7 $maxErrorWing
 
-# coefficient <case> <column>: lift (4) or drag (3) of forceCoeffs, times 0.5*sqr(magUInf) = force
-coefficient() { awk -v c=$2 '!/^#/ { x = $c } END { printf "%.15g", 200*x }' "$work/run/$1/postProcessing/forceCoeffs/0/forceCoeffs.dat"; }
-for case in wing2D wing2DFront
-do
-    for name in lift:4 drag:3
+# coefficient <case> <column>: lift (4) or drag (3) of forceCoeffs, times 0.5*sqr(magUInf)*Aref = force
+coefficient() { awk -v c=$2 -v f=$([ ${1%%.*} = flatPlate ] && echo 21.87 || echo 200) '!/^#/ { x = $c } END { printf "%.15g", f*x }' "$work/run/$1/postProcessing/forceCoeffs/0/forceCoeffs.dat"; }
+# checkForce <case> <step size> <name:column> ...: slopes of lift and drag against the simulations
+checkForce()
+{
+    local case=$1 step=$2 name bump; shift 2
+    for name
     do
         for bump in $(bumps $case)
         do
             echo "$bump $(coefficient $case.bump$bump+ ${name#*:}) $(coefficient $case.bump$bump- ${name#*:})"
-        done | awk '{ printf "%s %.12g\n", $1, ($2 - $3)/2e-6 }' > fd
+        done | awk -v h=$step '{ printf "%s %.12g\n", $1, ($2 - $3)/(2*h) }' > fd
         bumpsAdjoint $case.${name%:*} > adj
         check "$case, ${name%:*}" $maxErrorWing 3 fd adj
     done
-done
+}
+checkForce wing2D 1e-6 lift:4 drag:3
+checkForce wing2DFront 1e-6 lift:4 drag:3
+checkForce flatPlate 1e-7 drag:3
 
 # optimize.py: 3 % more lift, the same area, only a little more drag
 awk -v limit=$maxErrorOptimize -v maxDrag=$maxDragOptimize '

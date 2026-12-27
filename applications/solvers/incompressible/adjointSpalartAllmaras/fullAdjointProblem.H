@@ -5,7 +5,7 @@ if (fullAdjoint)
     // Until here, adjnuTilda is the solution for a velocity and a flux that are held. Now they may change
     FullAdjoint equations
     (
-        phi, U, p, nuTilda, nut, d, nu, sigma, kappa, cb1Gamma, cs, cv1, cw1, cw2, cw3,
+        phi, U, p, nuTilda, nut, d, nu, sigma, kappa, transition, cs, cv1, cw1, cw2, cw3,
         adjU, adjp, adjnuTilda, adjnuTildaEqn, fullAdjointFill
     );
 

@@ -20,7 +20,7 @@ class FullAdjoint
     const volScalarField& nuTilda_;
     const volScalarField& nut_;
     const volScalarField& d_;
-    const volScalarField& cb1Gamma_;
+    const Transition& transition_;
     const dimensionedScalar nu_, sigma_, kappa_, cs_, cv1_, cw1_, cw2_, cw3_;
 
     const volScalarField rAU_;
@@ -192,8 +192,8 @@ class FullAdjoint
             const scalarField dnut(NavierStokes::calcDNuTdNuTilda(nuTilda_, nu_, cv1_)().primitiveField());
             const tensorField dRdgradU
             (
-                FlowDerivative::calcDTdGradU(2, nuTilda_, U_, d_, nu_, kappa_, cb1Gamma_, cs_, cv1_, cw1_, cw2_, cw3_)
-              + FlowDerivative::calcDTdGradU(5, nuTilda_, U_, d_, nu_, kappa_, cb1Gamma_, cs_, cv1_, cw1_, cw2_, cw3_)
+                FlowDerivative::calcDTdGradU(2, nuTilda_, U_, d_, nu_, kappa_, transition_, cs_, cv1_, cw1_, cw2_, cw3_)
+              + FlowDerivative::calcDTdGradU(5, nuTilda_, U_, d_, nu_, kappa_, transition_, cs_, cv1_, cw1_, cw2_, cw3_)
             );
             const scalar boundedU = bounded(U_), boundedNuTilda = bounded(nuTilda_);
             const scalar linearPart = 0.5;
@@ -341,8 +341,8 @@ class FullAdjoint
     {
         adjnuTilda_.primitiveFieldRef() = x;
         return
-            FlowDerivative::calcTransposedU(2, adjnuTilda_, nuTilda_, U_, d_, nu_, kappa_, cb1Gamma_, cs_, cv1_, cw1_, cw2_, cw3_)
-          + FlowDerivative::calcTransposedU(5, adjnuTilda_, nuTilda_, U_, d_, nu_, kappa_, cb1Gamma_, cs_, cv1_, cw1_, cw2_, cw3_);
+            FlowDerivative::calcTransposedU(2, adjnuTilda_, nuTilda_, U_, d_, nu_, kappa_, transition_, cs_, cv1_, cw1_, cw2_, cw3_)
+          + FlowDerivative::calcTransposedU(5, adjnuTilda_, nuTilda_, U_, d_, nu_, kappa_, transition_, cs_, cv1_, cw1_, cw2_, cw3_);
     }
 
 
@@ -353,13 +353,13 @@ public:
         const surfaceScalarField& phi, volVectorField& U, const volScalarField& p,
         const volScalarField& nuTilda, const volScalarField& nut, const volScalarField& d,
         const dimensionedScalar nu, const dimensionedScalar sigma, const dimensionedScalar kappa,
-        const volScalarField& cb1Gamma, const dimensionedScalar cs, const dimensionedScalar cv1,
+        const Transition& transition, const dimensionedScalar cs, const dimensionedScalar cv1,
         const dimensionedScalar cw1, const dimensionedScalar cw2, const dimensionedScalar cw3,
         volVectorField& adjU, volScalarField& adjp, volScalarField& adjnuTilda,
         fvScalarMatrix& nuTildaEqn, const label fill
     )
     :
-        mesh_(U.mesh()), phi_(phi), U_(U), p_(p), nuTilda_(nuTilda), nut_(nut), d_(d), cb1Gamma_(cb1Gamma),
+        mesh_(U.mesh()), phi_(phi), U_(U), p_(p), nuTilda_(nuTilda), nut_(nut), d_(d), transition_(transition),
         nu_(nu), sigma_(sigma), kappa_(kappa), cs_(cs), cv1_(cv1), cw1_(cw1), cw2_(cw2), cw3_(cw3),
         rAU_(FlowEquations::calcRAU(phi, U, nut, nu)),
         adjU_(adjU), adjp_(adjp), adjnuTilda_(adjnuTilda),

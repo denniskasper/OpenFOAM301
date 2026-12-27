@@ -40,6 +40,7 @@ using namespace Foam;
 #include <map>
 
 // Include User directive
+#include "transition.H"
 #include "spalartAllmaras.H"
 #include "terms.H"
 #include "transposedGrad.H"

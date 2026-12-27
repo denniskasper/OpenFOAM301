@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      fvSchemes;
+}
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+ddtSchemes          
+{
+    default             steadyState;
+}
+
+laplacianSchemes
+{
+    default             Gauss linear corrected;
+}
+
+gradSchemes
+{
+    default             Gauss linear;
+}
+
+divSchemes
+{
+//     default                             Gauss linear;
+    default                             none; 
+    div(phi,U)                          bounded Gauss linearUpwindV grad(U);
+    div(phi,nuTilda)                    bounded Gauss upwind;
+    div(phi,adjnuTilda)                 bounded Gauss upwind;
+    div(((snGrad(nuTilda)*magSf)|sigma),adjnuTilda) Gauss linear;  // T3b, not bounded: this flux is not divergence free
+    div(Sf,adjnuTilda)                  Gauss linear;  // T4, same scheme as grad(nuTilda)
+    div((nuEff*dev2(T(grad(U)))))       Gauss linear;
+//     div(((nu+nut)*dev2(T(grad(U)))))                    Gauss linear;
+}
+
+wallDist
+{
+    method          meshWave;
+}
+
+/*interpolationSchemes
+{
+    default         linear;
+}*/
+
+// snGradSchemes
+// {
+//     default         corrected;
+// }
+
+// ************************************************************************* //

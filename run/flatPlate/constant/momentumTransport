@@ -1,0 +1,33 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      momentumTransport;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+simulationType RAS;
+
+RAS
+{
+    model           SpalartAllmarasBCM;
+    libs            ("libSpalartAllmarasBCM.so");
+    transition      BCM;        // off, fixed or BCM
+    Tu              3.3;        // BCM: turbulence of the wind in percent
+    xTransition     0.5;        // fixed: laminar in front of this x, in m
+
+    turbulence      on;
+
+    printCoeffs     on;
+}
+
+// ************************************************************************* //

@@ -253,15 +253,27 @@ For comparison: the old wing gets the same lift if it is turned by 0.15 degrees,
 
 #### Laminar front
 
-With the model `SpalartAllmaras` the flow is turbulent everywhere. On a real wing it is laminar at the front. The model `SpalartAllmarasBCM` can do this for a place that you choose, like the rough strips on a wing in a wind tunnel. It is the model of OpenFOAM 14 with a factor `gamma` in front of the production term T2: 0 in the laminar cells, 1 in the others. The code is in `applications/momentumTransportModels/SpalartAllmarasBCM`. Choose it in `constant/momentumTransport`
+With the model `SpalartAllmaras` the flow is turbulent everywhere. On a real wing it is laminar at the front. The model `SpalartAllmarasBCM` can do this. It is the model of OpenFOAM 14 with a factor `gamma` in front of the production term T2: 0 in the laminar cells, 1 in the others. You choose the place yourself (`fixed`), like the rough strips on a wing in a wind tunnel, or the flow finds it (`BCM`), like on a smooth wing. The code is in `applications/momentumTransportModels/SpalartAllmarasBCM`. Choose it in `constant/momentumTransport`
 
 ```bash
 model           SpalartAllmarasBCM;
-transition      fixed;      // off or fixed
+transition      BCM;        // off, fixed or BCM
+Tu              0.1;        // BCM: turbulence of the wind in percent
 xTransition     0.05;       // fixed: laminar in front of this x, in m
 ```
 
-Nothing else changes: `foamRun`, `adjointSpalartAllmaras` and `optimize.py` work as before. With `transition off` the result is the same as with `SpalartAllmaras`. The place stays where it is when the shape changes. On a smooth wing it would move, this is not in the model yet. The best shape with 3 % more lift is
+Nothing else changes: `foamRun`, `adjointSpalartAllmaras` and `optimize.py` work as before. With `transition off` the result is the same as with `SpalartAllmaras`. With `BCM` the air at the inlet must be calm, set `nuTilda` there to `0.02*nu`. The formulas are from the [Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/sa-bc_1eqn.html). The adjoint contains the derivatives of `gamma`, see `transition.H`.
+
+The case `flatPlate` is a plate in the wind with `BCM`, 1.5 m long. The turbulence starts 0.5 m behind the front edge. The adjoint computes how the drag changes with the height of three bumps. Without the derivatives of `gamma` these numbers would be wrong by up to 250 %
+
+```bash
+cd run/flatPlate
+blockMesh
+foamRun
+adjointSpalartAllmaras
+```
+
+With `fixed` the place stays where it is when the shape changes. The best shape of the wing with 3 % more lift is then
 
 | laminar up to | lift coefficient, old wing | drag coefficient, old wing | drag of the best shape | the same, new fine mesh |
 |---|---|---|---|---|
@@ -279,7 +291,7 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds the turbulence model and both solvers from the source code, runs the four unit cubes, the two small channels and the wing and compares the adjoint sensitivities with the finite differences. It also runs three steps of `optimize.py`. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. The turbulent cube and the wing also run with a laminar front. It takes about three minutes and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds the turbulence model and both solvers from the source code, runs the four unit cubes, the two small channels, the flat plate and the wing and compares the adjoint sensitivities with the finite differences. It also runs three steps of `optimize.py`. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. The turbulent cube and the wing also run with a laminar front, the turbulent cube and the flat plate with `transition BCM`. It takes about three minutes and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
 
@@ -298,7 +310,7 @@ The equations of the flow are in `flowEquations.H`. It contains the derivatives 
 
 The file `fullAdjoint.H` solves all adjoint equations together. It uses GMRES with a simplified matrix (`coupledMatrix.H`), where a cell only knows its direct neighbours. The simplified matrix only changes the number of steps, not the result. With `fullAdjointFill` in `constant/optimizationProperties` more entries are kept in it (default 4). GMRES stores `fullAdjointVectors` steps (default 200) before it starts again.
 
-The last test of `Alltest` compares it with six new simulations with `foamRun`, for `channelBump` and for `wing2D`: three bumps, each a bit higher and a bit lower. One of them changes the inlet of the channel. The objective functions are the sum of `nuTilda`, and for the wing also lift and drag. Tested are walls, inlet and outlet, without wall functions. It does not run in parallel.
+The last test of `Alltest` compares it with six new simulations with `foamRun`, for `channelBump`, `flatPlate` and `wing2D`: three bumps, each a bit higher and a bit lower. One of them changes the inlet of the channel. The objective functions are the sum of `nuTilda`, for the wing also lift and drag, for the plate the drag. Tested are walls, inlet and outlet, without wall functions. It does not run in parallel.
 
 The force is in `force.H`. It is the same as in `forceCoeffs` of OpenFOAM. `termTest` checks its derivatives in `flowTestForce.dat`.
 

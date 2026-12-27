@@ -13,7 +13,7 @@ scalar calcAdjointDotResidual
     const volScalarField& p,
     const volVectorField& dStar,
     const dimensionedScalar rho,
-    const volScalarField& cb1Gamma,
+    const Transition& transition,
     const dimensionedScalar cb2,
     const dimensionedScalar kappa,
     const dimensionedScalar sigma,
@@ -30,10 +30,10 @@ scalar calcAdjointDotResidual
 {
     const volScalarField d = SpalartAllmaras::d(mesh);
     // Compute Spalart-Allmaras residual, the sum of T1 to T5 (see terms.H)
-    volScalarField RSA(Terms::value(1, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
+    volScalarField RSA(Terms::value(1, phi, nuTilda, U, d, nu, sigma, kappa, transition, cb2, cs, cv1, cw1, cw2, cw3));
     for (label term = 2; term <= 5; term++)
     {
-        RSA += Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3);
+        RSA += Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, transition, cb2, cs, cv1, cw1, cw2, cw3);
     }
 
     forAll(RSA, cI)
@@ -95,7 +95,7 @@ scalar calcnuTildaFD
     volScalarField& nut,
     volScalarField& nuTilda,
     const dimensionedScalar rho,
-    const volScalarField& cb1Gamma,
+    const Transition& transition,
     const dimensionedScalar cb2,
     const dimensionedScalar kappa,
     const dimensionedScalar sigma,
@@ -136,7 +136,7 @@ scalar calcnuTildaFD
             fvm::div(phi, nuTilda) 
                    
             // T2
-            - fvm::SuSp(cb1Gamma*Stilda, nuTilda)
+            - fvm::SuSp(transition.cb1Gamma(nuTilda, U, d)*Stilda, nuTilda)
             
             // T3
             - fvm::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), nuTilda)

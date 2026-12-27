@@ -40,14 +40,14 @@ if (termTest)
     {
         auto calcTerm = [&]()
         {
-            const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
+            const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, transition, cb2, cs, cv1, cw1, cw2, cw3));
             return scalarField(T.primitiveField()*mesh.V());
         };
 
         termValue[term] = calcTerm();
 
         // Transposed matrix times v: lower and upper change their places
-        fvScalarMatrix A(Terms::derivative(term, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
+        fvScalarMatrix A(Terms::derivative(term, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, transition, cb2, cs, cv1, cw1, cw2, cw3));
         termAdj[term] = A.D()*v;
         if (A.hasUpper() || A.hasLower())
         {
@@ -114,7 +114,7 @@ if (termTest)
     // Sum of v*T, multiplied with the volume
     auto sumTerm = [&](const label term)
     {
-        const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
+        const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, transition, cb2, cs, cv1, cw1, cw2, cw3));
         return sum(v*T.primitiveField()*mesh.V());
     };
 
@@ -123,7 +123,7 @@ if (termTest)
 
     forAll(termsU, i)
     {
-        termAdjU[i] = FlowDerivative::calcTransposedU(termsU[i], adjnuTilda, nuTilda, U, d, nu, kappa, cb1Gamma, cs, cv1, cw1, cw2, cw3);
+        termAdjU[i] = FlowDerivative::calcTransposedU(termsU[i], adjnuTilda, nuTilda, U, d, nu, kappa, transition, cs, cv1, cw1, cw2, cw3);
         termFDU[i] = vectorField(mesh.nCells(), Zero);
 
         forAll(initU, cI)  // Loop over all cells
@@ -132,21 +132,23 @@ if (termTest)
             {
                 if (mesh.solutionD()[cmpt] == -1) continue;  // direction that is not solved in 2D
 
-                // Forward perturbation
-                U[cI][cmpt] = initU[cI][cmpt] + termStepU;
-                U.correctBoundaryConditions();
-                const scalar termForw = sumTerm(termsU[i]);
+                // Forward and backward, with one and with two steps. Together their error is much smaller.
+                // T2 needs it with the transition BCM: gamma has a very strong curvature close above the limit
+                auto difference = [&](const scalar step)
+                {
+                    U[cI][cmpt] = initU[cI][cmpt] + step;
+                    U.correctBoundaryConditions();
+                    const scalar termForw = sumTerm(termsU[i]);
 
-                // Backward perturbation
-                U[cI][cmpt] = initU[cI][cmpt] - termStepU;
-                U.correctBoundaryConditions();
-                const scalar termBack = sumTerm(termsU[i]);
+                    U[cI][cmpt] = initU[cI][cmpt] - step;
+                    U.correctBoundaryConditions();
+                    return termForw - sumTerm(termsU[i]);
+                };
+                termFDU[i][cI][cmpt] = (8.0*difference(termStepU) - difference(2.0*termStepU))/(12.0*termStepU);
 
                 // Set U to the initial state
                 U[cI] = initU[cI];
                 U.correctBoundaryConditions();
-
-                termFDU[i][cI][cmpt] = (termForw - termBack)/(2.0*termStepU);
             }
         }
 

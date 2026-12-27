@@ -297,7 +297,7 @@ tmp<volScalarField> calcDT2dNuTilda
     const volVectorField& U,
     const dimensionedScalar nu,
     const dimensionedScalar kappa,
-    const volScalarField& cb1Gamma,
+    const Transition& transition,
     const dimensionedScalar cv1,
     const dimensionedScalar cs
 )
@@ -309,8 +309,13 @@ tmp<volScalarField> calcDT2dNuTilda
     const volScalarField fv2 = SpalartAllmaras::fv2(chi, fv1);
     const volScalarField StildaFree = isStildaFree(fv2, nuTilda, U, d, kappa, cs);
     
+    const volScalarField Stilda = SpalartAllmaras::Stilda(chi, fv1, nuTilda, U, d, kappa, cs);
+    const volScalarField cb1Gamma = transition.cb1Gamma(nuTilda, U, d);
+
+    // First gamma changes, then Stilda*nuTilda.
     // Where Stilda is limited: T2 = cb1Gamma*cs*Omega*nuTilda
-    return (1.0 - StildaFree)*cb1Gamma*cs*Omega
+    return transition.pCb1GammapNuTilda(nuTilda, U, d)*Stilda*nuTilda
+         + (1.0 - StildaFree)*cb1Gamma*cs*Omega
          + StildaFree*cb1Gamma/(nu*sqr(kappa*d))
           *(
                nu*Omega*sqr(kappa*d) 
