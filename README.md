@@ -113,10 +113,10 @@ Expected output, at the end
 
 ```bash
 Iteration = 36
-DILUPBiCG:  Solving for nuTilda, Initial residual = 1.31025460736e-12, Final residual = 9.08585851804e-24, No Iterations 3
+DILUPBiCG:  Solving for nuTilda, Initial residual = 1.29386799484e-12, Final residual = 8.28967962212e-24, No Iterations 3
 
 Iteration = 37
-DILUPBiCG:  Solving for nuTilda, Initial residual = 9.22804788436e-13, Final residual = 3.56727141171e-24, No Iterations 3
+DILUPBiCG:  Solving for nuTilda, Initial residual = 9.11306711496e-13, Final residual = 3.41406058772e-24, No Iterations 3
 
 ...
 
@@ -127,10 +127,19 @@ The sensitivities are written to `sensitivityDataAdj.dat` (adjoint method) and `
 
 | point | adjoint | finite differences | relative error |
 |---|---|---|---|
-| 116 | -2.400e-05 | -2.400e-05 | below 0.001 % |
-| 117 | 1.645e-05 | 1.645e-05 | below 0.001 % |
+| 116 | -2.392e-05 | -2.392e-05 | below 0.001 % |
+| 117 | 1.642e-05 | 1.642e-05 | below 0.001 % |
 
 The thesis has 0.17 % and 0.11 % here. This came from the scheme `bounded Gauss linear` for the term T3b, which is now `Gauss linear`.
+
+The terms T3 and T4 are now written in the same form as in OpenFOAM. With the form of the thesis, the sensitivities in the table are 0.2 to 0.4 % larger
+
+```
+OpenFOAM    - laplacian(nuEff, nuTilda) - cb2/sigma*|grad(nuTilda)|^2
+thesis      - (1 + cb2)*laplacian(nuEff, nuTilda) + cb2*nuEff*laplacian(nuTilda)
+```
+
+Both are the same on paper, but not on a mesh. The adjoint solver must solve the same equation as `foamRun`.
 
 Meshes and results are not tracked by git. To start again, delete them with
 

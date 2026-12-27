@@ -4,6 +4,9 @@ const volScalarField dT2dNuTilda = SpalartAllmaras::calcDT2dNuTilda(d, nuTilda, 
 // Computing the derivative of T5
 const volScalarField dT5dNuTilda = SpalartAllmaras::calcDT5dNuTilda(d, nuTilda, U, nu, cv1, kappa, cw1, cw2, cw3, cs);
 
+// Computing the factor of T4: d(cb2/sigma*|grad(nuTilda)|^2) = 2*cb2/sigma*grad(nuTilda) & grad(dnuTilda)
+const volVectorField dT4dGradNuTilda = 2.0*cb2/sigma*fvc::grad(nuTilda);
+
 // Compute adjoint matrix
 fvScalarMatrix adjnuTildaEqn
 (   
@@ -14,16 +17,15 @@ fvScalarMatrix adjnuTildaEqn
     - fvm::Sp(dT2dNuTilda, adjnuTilda)  // OK
     
     // T3a
-    - (1.0 + cb2)*fvm::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), adjnuTilda)  // OK
+    - fvm::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), adjnuTilda)  // OK
 
     // T3b
-    - (1.0 + cb2)*fvm::div(fvc::snGrad(nuTilda)*mesh.magSf()/sigma, adjnuTilda)  // OK
+    - fvm::div(fvc::snGrad(nuTilda)*mesh.magSf()/sigma, adjnuTilda)  // OK
 
-    // T4a
-    + cb2*SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu)*fvm::laplacian(adjnuTilda)  // OK
-    
-    // T4b
-    + cb2*fvm::Sp(fvc::laplacian(nuTilda)/sigma, adjnuTilda)  // OK
+    // T4, grad(dnuTilda) is the sum of Sf*dnuTilda over the faces, one component after the other
+    - dT4dGradNuTilda.component(vector::X)*fvm::div(mesh.Sf().component(vector::X), adjnuTilda, "div(Sf,adjnuTilda)")
+    - dT4dGradNuTilda.component(vector::Y)*fvm::div(mesh.Sf().component(vector::Y), adjnuTilda, "div(Sf,adjnuTilda)")
+    - dT4dGradNuTilda.component(vector::Z)*fvm::div(mesh.Sf().component(vector::Z), adjnuTilda, "div(Sf,adjnuTilda)")
     
     // T5
     + fvm::Sp(dT5dNuTilda, adjnuTilda)  // OK
@@ -182,7 +184,7 @@ while (adjIter < maxItr && adjResidual > eps)
     adjIter += 1;
     Info<<"Iteration " << adjIter << endl;
 
-    sourceCoeff = adjSource.primitiveField() + NonOrthogonalPart::calcTransposed(mesh, nuTilda, adjnuTilda, sigma, nu, cb2);
+    sourceCoeff = adjSource.primitiveField() + NonOrthogonalPart::calcTransposed(mesh, nuTilda, adjnuTilda, sigma, nu);
     adjResidual = adjnuTildaEqn.solve().initialResidual();
 }
 

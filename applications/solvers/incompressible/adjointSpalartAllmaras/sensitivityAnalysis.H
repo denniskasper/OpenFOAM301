@@ -44,10 +44,10 @@ scalar calcAdjointDotResidual
         - cb1*Stilda*nuTilda  // original       
 
         // T3
-        - (1.0 + cb2)*fvc::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), nuTilda)
+        - fvc::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), nuTilda)
         
         // T4
-        +  cb2*SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu)*fvc::laplacian(nuTilda)
+        - cb2/sigma*magSqr(fvc::grad(nuTilda))
         
         // T5
         +  cw1*SpalartAllmaras::fw(Stilda, nuTilda, d, kappa, cw2, cw3)*sqr(nuTilda/d);
@@ -163,10 +163,10 @@ scalar calcnuTildaFD
             - fvm::SuSp(cb1*Stilda, nuTilda)
             
             // T3
-            - (1.0 + cb2)*fvm::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), nuTilda)
+            - fvm::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), nuTilda)
             
             // T4
-            + cb2*SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu)*fvm::laplacian(nuTilda)
+            - cb2/sigma*magSqr(fvc::grad(nuTilda))
             
             // T5
             + fvm::SuSp(cw1*SpalartAllmaras::fw(Stilda, nuTilda, d, kappa, cw2, cw3)*nuTilda/sqr(d), nuTilda)

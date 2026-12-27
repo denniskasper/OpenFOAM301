@@ -1,9 +1,9 @@
-// Transposed non-orthogonal part of the laplacians in T3a and T4a
+// Transposed non-orthogonal part of the laplacian in T3a
 //
 // On a non-orthogonal mesh the Jacobi matrix is A = M - N. fvm::laplacian only stores M, the
 // coefficients of the direct neighbours. It adds the non-orthogonal part N*nuTilda to the source:
 //
-//      (N*nuTilda)_P = sum_f |S_f|*((1 + cb2)*nuEff_f - cb2*nuEff_P)*k_f & (grad nuTilda)_f
+//      (N*nuTilda)_P = sum_f |S_f|*nuEff_f*k_f & (grad nuTilda)_f
 //
 // with k_f = mesh.nonOrthCorrectionVectors() and (grad nuTilda)_f interpolated from the cells.
 // The adjoint equation is (M^T - N^T)*adjnuTilda = adjSource. This function returns N^T*adjnuTilda.
@@ -21,19 +21,16 @@ tmp<scalarField> calcTransposed
     const volScalarField& nuTilda,
     const volScalarField& adjnuTilda,
     const dimensionedScalar sigma,
-    const dimensionedScalar nu,
-    const dimensionedScalar cb2
+    const dimensionedScalar nu
 )
 {
-    const volScalarField nuEff = SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu);
-    const surfaceScalarField nuEfff = linearInterpolate(nuEff);
+    const surfaceScalarField nuEfff = linearInterpolate(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu));
 
     const labelUList& owner = mesh.owner();
     const labelUList& neighbour = mesh.neighbour();
     const surfaceScalarField& weights = mesh.weights();
     const surfaceVectorField& Sf = mesh.Sf();
     const surfaceVectorField& corrVecs = mesh.nonOrthCorrectionVectors();
-    const scalar cb2Value = cb2.value();
 
     // Balance and flux: from adjnuTilda to one vector q per cell
     vectorField q(mesh.nCells(), Zero);
@@ -42,11 +39,7 @@ tmp<scalarField> calcTransposed
         const label P = owner[fI];
         const label N = neighbour[fI];
 
-        const scalar t =
-            (1.0 + cb2Value)*nuEfff[fI]*(adjnuTilda[P] - adjnuTilda[N])     // T3a
-          - cb2Value*(nuEff[P]*adjnuTilda[P] - nuEff[N]*adjnuTilda[N]);     // T4a
-
-        const vector v = mag(Sf[fI])*t*corrVecs[fI];
+        const vector v = mag(Sf[fI])*nuEfff[fI]*(adjnuTilda[P] - adjnuTilda[N])*corrVecs[fI];
 
         q[P] += weights[fI]*v;
         q[N] += (1.0 - weights[fI])*v;
