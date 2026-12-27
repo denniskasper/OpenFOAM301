@@ -45,3 +45,4 @@ const Switch fullAdjoint = optimizationProperties.lookupOrDefault<Switch>("fullA
 const scalar fullAdjointTolerance = optimizationProperties.lookupOrDefault<scalar>("fullAdjointTolerance", 1e-10);
 const label fullAdjointSteps = optimizationProperties.lookupOrDefault<label>("fullAdjointSteps", 1000);
 const label fullAdjointVectors = optimizationProperties.lookupOrDefault<label>("fullAdjointVectors", 200);
+const label fullAdjointFill = optimizationProperties.lookupOrDefault<label>("fullAdjointFill", 4);

@@ -20,8 +20,6 @@ Author
 #include "fvc.H"
 #include "linear.H"
 #include "boundedConvectionScheme.H"
-#include "gaussConvectionScheme.H"
-#include "upwind.H"
 #include "scalarMatrices.H"
 #include "constrainHbyA.H"
 #include "extrapolatedCalculatedFvPatchFields.H"
@@ -39,6 +37,7 @@ using namespace Foam;
 // Include  C++ directive
 #include <fstream>
 #include <functional>
+#include <map>
 
 // Include User directive
 #include "spalartAllmaras.H"
@@ -48,6 +47,7 @@ using namespace Foam;
 #include "flowDerivative.H"
 #include "navierStokes.H"
 #include "flowEquations.H"
+#include "coupledMatrix.H"
 #include "fullAdjoint.H"
 #include "sensitivityAnalysis.H"
 #include "bumps.H"

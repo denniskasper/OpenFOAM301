@@ -6,12 +6,12 @@ if (fullAdjoint)
     FullAdjoint equations
     (
         phi, U, p, nuTilda, nut, d, nu, sigma, kappa, cb1, cs, cv1, cw1, cw2, cw3,
-        adjU, adjp, adjnuTilda, adjnuTildaEqn
+        adjU, adjp, adjnuTilda, adjnuTildaEqn, fullAdjointFill
     );
     equations.solve(adjSource.primitiveField(), adjPhi, fullAdjointSteps, fullAdjointVectors, fullAdjointTolerance);
 
     // Write to disk
-    runTime.write();
+    runTime.writeNow();
 
     Info << "\n// * * * * * * * * * *          End full adjoint          * * * * * * * * * * //\n" << endl;
 

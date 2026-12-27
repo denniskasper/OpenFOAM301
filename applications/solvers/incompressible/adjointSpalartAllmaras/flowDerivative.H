@@ -70,6 +70,42 @@ tmp<volScalarField> calcDTdOmega
 }
 
 
+// Derivative of the term T2 or T5 with respect to grad(U), one tensor per cell:
+// dOmega = sqrt(2)*W/|W| && grad(dU)
+tmp<tensorField> calcDTdGradU
+(
+    const label term,
+    const volScalarField& nuTilda,
+    const volVectorField& U,
+    const volScalarField& d,
+    const dimensionedScalar nu,
+    const dimensionedScalar kappa,
+    const dimensionedScalar cb1,
+    const dimensionedScalar cs,
+    const dimensionedScalar cv1,
+    const dimensionedScalar cw1,
+    const dimensionedScalar cw2,
+    const dimensionedScalar cw3
+)
+{
+    const volScalarField DTdOmega(calcDTdOmega(term, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3));
+    const volTensorField W(skew(fvc::grad(U)));
+
+    tmp<tensorField> tResult(new tensorField(U.size(), Zero));
+    tensorField& result = tResult.ref();
+    forAll(result, cI)
+    {
+        const scalar magW = mag(W[cI]);
+        if (magW > vSmall)  // Omega = 0 has no derivative
+        {
+            result[cI] = Foam::sqrt(2.0)*DTdOmega[cI]*W[cI]/magW;
+        }
+    }
+
+    return tResult;
+}
+
+
 // (dT/dU)^T*adjnuTilda for the term T2 or T5
 //
 // Forward:    dU -> values at the faces -> gradient -> Omega -> T
@@ -91,20 +127,11 @@ tmp<vectorField> calcTransposedU
     const dimensionedScalar cw3
 )
 {
-    const volScalarField DTdOmega(calcDTdOmega(term, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3));
-    const volTensorField W(skew(fvc::grad(U)));
-
-    // Omega: from adjnuTilda to one tensor B per cell, dOmega = sqrt(2)*W/|W| && grad(dU)
     // The volume of the cell cancels: the term is multiplied with it, the gradient is divided by it
-    tensorField B(U.size(), Zero);
-    forAll(B, cI)
-    {
-        const scalar magW = mag(W[cI]);
-        if (magW > vSmall)  // Omega = 0 has no derivative
-        {
-            B[cI] = Foam::sqrt(2.0)*adjnuTilda[cI]*DTdOmega[cI]*W[cI]/magW;
-        }
-    }
+    const tensorField B
+    (
+        adjnuTilda.primitiveField()*calcDTdGradU(term, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3)
+    );
 
     // Gradient and values at the faces: from the tensors B back to the cells
     return TransposedGrad::calc(U, B);

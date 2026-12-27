@@ -5,9 +5,9 @@
 //      (dR_U/dphi)^T*adjU     + (dR_p/dphi)^T*adjp  + (dR_phi/dphi)^T*adjPhi     + (dR_nuTilda/dphi)^T*adjnuTilda     = 0
 //      (dR_U/dnuTilda)^T*adjU +                       (dR_phi/dnuTilda)^T*adjPhi + (dR_nuTilda/dnuTilda)^T*adjnuTilda = -dJ/dnuTilda
 //
-// The left side is computed exactly, without storing the matrix (calcProduct). The equations are solved
-// one after the other with simplified matrices, as in SIMPLE (calcApproximateSolution). This alone is not
-// exact. GMRES combines the steps to the solution of the exact equations.
+// The left side is computed exactly, without storing the matrix (calcProduct). A simplified matrix, where a
+// cell only knows its direct neighbours, gives an approximate solution (calcApproximateSolution). This alone
+// is not exact. GMRES combines many of them to the solution of the exact equations.
 //
 // All unknowns are stored in one long list: adjU, adjp, adjPhi (internal, then boundary faces), adjnuTilda.
 
@@ -24,16 +24,15 @@ class FullAdjoint
 
     const volScalarField rAU_;
 
-    // Work fields, only their boundary conditions are used
     volVectorField& adjU_;
     volScalarField& adjp_;
     volScalarField& adjnuTilda_;
 
-    // Transposed matrices for the approximate solution. The one of nuTilda is exact on orthogonal meshes
-    autoPtr<fvVectorMatrix> UEqn_;
-    autoPtr<fvScalarMatrix> pEqn_;
+    // Transposed matrix of nuTilda, exact on orthogonal meshes
     fvScalarMatrix& nuTildaEqn_;
-    scalarField rAUV_;                  // 1/A of UEqn_, without the volume
+
+    // Simplified matrix of adjU, adjp and adjnuTilda, transposed
+    CoupledMatrix matrix_;
 
     // Start of adjp, adjPhi and adjnuTilda in the list
     const label startp_, startPhi_, startNuTilda_;
@@ -125,34 +124,190 @@ class FullAdjoint
         }
 
 
-    // Transpose a matrix. Its source and the part of the boundary values are not used
-    template<class Type>
-    static void transpose(fvMatrix<Type>& matrix)
-    {
-        if (matrix.asymmetric())
-        {
-            const scalarField upper(matrix.upper());
-            matrix.upper() = matrix.lower();
-            matrix.lower() = upper;
-        }
-        forAll(matrix.boundaryCoeffs(), patchI)
-        {
-            matrix.boundaryCoeffs()[patchI] = pTraits<Type>::zero;
-        }
-    }
+    // The simplified matrix
+    //
+    //  - the flux is eliminated:   dphi = Sf & (dU)_f - rAU_f*|Sf|*delta_f*(dp_N - dp_P)
+    //  - div(phi,U) is halfway between upwind and linear. With upwind alone GMRES needs more steps
+    //  - without the corrections for tilted cells, dev2(T(grad(U))) and the change of rAU
 
-    // Solve matrix*x = source, roughly. x is the field of the matrix
-    template<class Type>
-    void solveRoughly(fvMatrix<Type>& matrix, VolField<Type>& x, const Field<Type>& source) const
-    {
-        dictionary controls(mesh_.solution().solverDict(x.name()));
-        controls.set("tolerance", 0.0);
-        controls.set("relTol", 0.01);
+        typedef CoupledMatrix::Block Block;
+        typedef CoupledMatrix::Values Values;
 
-        x.primitiveFieldRef() = pTraits<Type>::zero;
-        matrix.source() = source;
-        matrix.solve(controls);
-    }
+        // Names of the places in a block
+        static const label P_ = 3, NUTILDA_ = 4;
+
+        static Values collect(const vector& U, const scalar p, const scalar nuTilda)
+        {
+            Values result;
+            result[0] = U.x();
+            result[1] = U.y();
+            result[2] = U.z();
+            result[P_] = p;
+            result[NUTILDA_] = nuTilda;
+            return result;
+        }
+
+        // Add a derivative dR_equation/dunknown. The matrix is transposed: the row is the unknown
+        static void add(Block& block, const label equation, const label unknown, const scalar derivative)
+        {
+            block[CoupledMatrix::size*unknown + equation] += derivative;
+        }
+
+        // The same for all equations and unknowns: dR/dphi*dphi/dx
+        static void addThroughFlux(Block& block, const Values& dRdphi, const Values& dphidx)
+        {
+            for (label i = 0; i < CoupledMatrix::size; i++)
+            {
+                for (label j = 0; j < CoupledMatrix::size; j++)
+                {
+                    add(block, i, j, dRdphi[i]*dphidx[j]);
+                }
+            }
+        }
+
+        // How much of div(phi,x) is bounded: 1 or 0
+        template<class Type>
+        scalar bounded(const VolField<Type>& x) const
+        {
+            const word name("div(" + phi_.name() + ',' + x.name() + ')');
+            const tmp<fv::convectionScheme<Type>> scheme
+            (
+                fv::convectionScheme<Type>::New(mesh_, phi_, mesh_.schemes().div(name))
+            );
+            return isA<fv::boundedConvectionScheme<Type>>(scheme()) ? 1.0 : 0.0;
+        }
+
+        void calcMatrix()
+        {
+            const surfaceScalarField& weights = mesh_.weights();
+            const surfaceVectorField& Sf = mesh_.Sf();
+            const surfaceScalarField areaDelta(mesh_.magSf()*mesh_.nonOrthDeltaCoeffs());
+            const surfaceScalarField nuEfff(fvc::interpolate(nu_ + nut_));
+            const surfaceScalarField rAUf(fvc::interpolate(rAU_));
+            const surfaceVectorField friction
+            (
+                fvc::snGrad(U_)*mesh_.magSf() + fvc::dotInterpolate(Sf, dev2(T(fvc::grad(U_))))
+            );
+            const scalarField dnut(NavierStokes::calcDNuTdNuTilda(nuTilda_, nu_, cv1_)().primitiveField());
+            const tensorField dRdgradU
+            (
+                FlowDerivative::calcDTdGradU(2, nuTilda_, U_, d_, nu_, kappa_, cb1_, cs_, cv1_, cw1_, cw2_, cw3_)
+              + FlowDerivative::calcDTdGradU(5, nuTilda_, U_, d_, nu_, kappa_, cb1_, cs_, cv1_, cw1_, cw2_, cw3_)
+            );
+            const scalar boundedU = bounded(U_), boundedNuTilda = bounded(nuTilda_);
+            const scalar linearPart = 0.5;
+
+            forAll(mesh_.owner(), fI)  // Loop over the internal faces
+            {
+                const label P = mesh_.owner()[fI];
+                const label N = mesh_.neighbour()[fI];
+                const scalar w = weights[fI];
+
+                // PN: what the cell N changes in the equations of the cell P. Transposed, this is row N
+                Block& PP = matrix_(P, P);
+                Block& PN = matrix_(N, P);
+                Block& NP = matrix_(P, N);
+                Block& NN = matrix_(N, N);
+
+                // Transport and friction. U_f = wf*U_P + (1 - wf)*U_N
+                const scalar wf = linearPart*w + (1.0 - linearPart)*pos0(phi_[fI]);
+                const scalar g = nuEfff[fI]*areaDelta[fI];
+                const vector sP = Sf[fI] & dRdgradU[P];
+                const vector sN = Sf[fI] & dRdgradU[N];
+
+                for (direction i = 0; i < vector::nComponents; i++)
+                {
+                    add(PP, i, i, phi_[fI]*(wf - boundedU) + g);
+                    add(PN, i, i, phi_[fI]*(1.0 - wf) - g);
+                    add(NP, i, i, -phi_[fI]*wf - g);
+                    add(NN, i, i, -phi_[fI]*(1.0 - wf - boundedU) + g);
+
+                    // Pressure force
+                    add(PP, i, P_, w*Sf[fI][i]);
+                    add(PN, i, P_, (1.0 - w)*Sf[fI][i]);
+                    add(NP, i, P_, -w*Sf[fI][i]);
+                    add(NN, i, P_, -(1.0 - w)*Sf[fI][i]);
+
+                    // nuTilda in the friction
+                    add(PP, i, NUTILDA_, -friction[fI][i]*w*dnut[P]);
+                    add(PN, i, NUTILDA_, -friction[fI][i]*(1.0 - w)*dnut[N]);
+                    add(NP, i, NUTILDA_, friction[fI][i]*w*dnut[P]);
+                    add(NN, i, NUTILDA_, friction[fI][i]*(1.0 - w)*dnut[N]);
+
+                    // Omega in the equation of nuTilda
+                    add(PP, NUTILDA_, i, w*sP[i]);
+                    add(PN, NUTILDA_, i, (1.0 - w)*sP[i]);
+                    add(NP, NUTILDA_, i, -w*sN[i]);
+                    add(NN, NUTILDA_, i, -(1.0 - w)*sN[i]);
+                }
+
+                // The flux in the momentum equation, the mass balance and the equation of nuTilda
+                const label C = phi_[fI] >= 0 ? P : N;
+                const Values dRPdphi(collect(U_[C] - boundedU*U_[P], 1.0, nuTilda_[C] - boundedNuTilda*nuTilda_[P]));
+                const Values dRNdphi(collect(boundedU*U_[N] - U_[C], -1.0, boundedNuTilda*nuTilda_[N] - nuTilda_[C]));
+                const Values dphidP(collect(w*Sf[fI], rAUf[fI]*areaDelta[fI], 0.0));
+                const Values dphidN(collect((1.0 - w)*Sf[fI], -rAUf[fI]*areaDelta[fI], 0.0));
+
+                addThroughFlux(PP, dRPdphi, dphidP);
+                addThroughFlux(PN, dRPdphi, dphidN);
+                addThroughFlux(NP, dRNdphi, dphidP);
+                addThroughFlux(NN, dRNdphi, dphidN);
+
+                // nuTilda. This matrix is transposed already: upper is the place (P, N)
+                add(NP, NUTILDA_, NUTILDA_, nuTildaEqn_.upper()[fI]);
+                add(PN, NUTILDA_, NUTILDA_, nuTildaEqn_.lower()[fI]);
+            }
+
+            forAll(mesh_.boundary(), patchI)
+            {
+                const labelUList& faceCells = mesh_.boundary()[patchI].faceCells();
+                const fvPatchVectorField& Ub = U_.boundaryField()[patchI];
+                const fvPatchScalarField& pb = p_.boundaryField()[patchI];
+                const fvPatchScalarField& nuTildab = nuTilda_.boundaryField()[patchI];
+                const scalarField& wb = weights.boundaryField()[patchI];
+                const vectorField coeffsU(Ub.valueInternalCoeffs(wb));
+                const vectorField coeffsGradU(Ub.gradientInternalCoeffs());
+                const scalarField coeffsp(pb.valueInternalCoeffs(wb));
+                const scalarField coeffsGradp(pb.gradientInternalCoeffs());
+                const scalarField coeffsNut(nut_.boundaryField()[patchI].valueInternalCoeffs(wb));
+
+                forAll(faceCells, fI)
+                {
+                    const label P = faceCells[fI];
+                    const vector& S = Sf.boundaryField()[patchI][fI];
+                    const scalar magS = mesh_.magSf().boundaryField()[patchI][fI];
+                    const scalar phib = phi_.boundaryField()[patchI][fI];
+                    const vector sP = S & dRdgradU[P];
+                    Block& PP = matrix_(P, P);
+
+                    for (direction i = 0; i < vector::nComponents; i++)
+                    {
+                        add(PP, i, i, phib*(coeffsU[fI][i] - boundedU));
+                        add(PP, i, i, -nuEfff.boundaryField()[patchI][fI]*magS*coeffsGradU[fI][i]);
+                        add(PP, i, P_, coeffsp[fI]*S[i]);
+                        add(PP, i, NUTILDA_, -coeffsNut[fI]*friction.boundaryField()[patchI][fI][i]*dnut[P]);
+                        add(PP, NUTILDA_, i, coeffsU[fI][i]*sP[i]);
+                    }
+                    addThroughFlux
+                    (
+                        PP,
+                        collect(Ub[fI] - boundedU*U_[P], 1.0, nuTildab[fI] - boundedNuTilda*nuTilda_[P]),
+                        collect
+                        (
+                            Ub.assignable() ? S : vector(Zero),
+                            -rAUf.boundaryField()[patchI][fI]*magS*coeffsGradp[fI],
+                            0.0
+                        )
+                    );
+                    add(PP, NUTILDA_, NUTILDA_, nuTildaEqn_.internalCoeffs()[patchI][fI]);
+                }
+            }
+
+            forAll(nuTildaEqn_.diag(), cI)
+            {
+                add(matrix_(cI, cI), NUTILDA_, NUTILDA_, nuTildaEqn_.diag()[cI]);
+            }
+        }
 
     // (dR_nuTilda/dnuTilda)^T*x
     scalarField calcProductNuTilda(const scalarField& x)
@@ -200,7 +355,7 @@ public:
         const dimensionedScalar cb1, const dimensionedScalar cs, const dimensionedScalar cv1,
         const dimensionedScalar cw1, const dimensionedScalar cw2, const dimensionedScalar cw3,
         volVectorField& adjU, volScalarField& adjp, volScalarField& adjnuTilda,
-        fvScalarMatrix& nuTildaEqn
+        fvScalarMatrix& nuTildaEqn, const label fill
     )
     :
         mesh_(U.mesh()), phi_(phi), U_(U), p_(p), nuTilda_(nuTilda), nut_(nut), d_(d),
@@ -208,33 +363,14 @@ public:
         rAU_(FlowEquations::calcRAU(phi, U, nut, nu)),
         adjU_(adjU), adjp_(adjp), adjnuTilda_(adjnuTilda),
         nuTildaEqn_(nuTildaEqn),
+        matrix_(mesh_, fill),
         startp_(3*mesh_.nCells()),
         startPhi_(startp_ + mesh_.nCells()),
         startNuTilda_(startPhi_ + countValues(phi))
     {
-        // Momentum: transport with upwind and friction between neighbours, a bit more diagonal
-        const scalar relaxation = 0.9;
-        UEqn_.reset
-        (
-            new fvVectorMatrix
-            (
-                fv::gaussConvectionScheme<vector>
-                (
-                    mesh_, phi, tmp<surfaceInterpolationScheme<vector>>(new upwind<vector>(mesh_, phi))
-                ).fvmDiv(phi, adjU)
-              - fvm::Sp(fvc::surfaceIntegrate(phi), adjU)
-              - fvm::laplacian(nu + nut, adjU)
-            )
-        );
-        transpose(UEqn_());
-        const volScalarField A(UEqn_().A());
-        UEqn_().diag() += (1.0/relaxation - 1.0)*A.primitiveField()*mesh_.V();
-        const volScalarField rA("rAadj", relaxation/A);
-        rAUV_ = rA.primitiveField()/mesh_.V();
-
-        // Pressure: the same matrix as in the pressure equation of SIMPLE
-        pEqn_.reset(new fvScalarMatrix(fvm::laplacian(rA, adjp)));
-        transpose(pEqn_());
+        calcMatrix();
+        matrix_.split();
+        Info<< "Full adjoint, simplified matrix: " << matrix_.blocksPerCell() << " blocks per cell" << endl;
 
         // Typical sizes
         size_.setSize(startNuTilda_ + mesh_.nCells());
@@ -280,58 +416,42 @@ public:
     }
 
 
-    // Solve the four equations one after the other, only roughly. b is the right side
-    scalarField calcApproximateSolution(const scalarField& b)
+    // Solve the simplified equations. b is the right side
+    scalarField calcApproximateSolution(const scalarField& b) const
     {
+        // The equation for the flux gives adjPhi = bPhi - ..., so bPhi goes to the other equations
+        const surfaceScalarField bPhi(getPhi(b));
+        const vectorField bU(getU(b) - FlowEquations::calcTransposedFluxU(bPhi, U_));
+        const scalarField bp(getCells(b, startp_) - FlowEquations::calcTransposedFlux(bPhi, U_, p_, rAU_));
+        const scalarField bNuTilda
+        (
+            getCells(b, startNuTilda_)
+          - FlowEquations::calcTransposedFluxNuTilda(bPhi, U_, p_, rAU_, nuTilda_, nut_, nu_, cv1_)
+        );
+
+        List<Values> x(mesh_.nCells());
+        forAll(x, cI)
+        {
+            x[cI] = collect(bU[cI], bp[cI], bNuTilda[cI]);
+        }
+        matrix_.solve(x);
+
+        vectorField xU(x.size());
+        scalarField xp(x.size()), xNuTilda(x.size());
+        forAll(x, cI)
+        {
+            xU[cI] = vector(x[cI][0], x[cI][1], x[cI][2]);
+            xp[cI] = x[cI][P_];
+            xNuTilda[cI] = x[cI][NUTILDA_];
+        }
+
         scalarField result(b.size(), 0.0);
-        scalarField rest(b);
-
-        // 1. Turbulence. Its effect on the flow goes to the right side
-        solveRoughly(nuTildaEqn_, adjnuTilda_, getCells(b, startNuTilda_));
-        scalarField xNuTilda(adjnuTilda_.primitiveField());
-        addU(rest, calcNuTildaU(xNuTilda), -1.0);
-        addPhi(rest, FlowDerivative::calcTransposedPhi(xNuTilda, phi_, nuTilda_), -1.0);
-
-        // 2. Velocity, without the pressure. The flux is eliminated: adjPhi = rest - ...
-        const surfaceScalarField restPhi(getPhi(rest));
-        solveRoughly(UEqn_(), adjU_, (getU(rest) - FlowEquations::calcTransposedFluxU(restPhi, U_))());
-        vectorField xU(adjU_.primitiveField());
-
-        // 3. Pressure
-        solveRoughly
-        (
-            pEqn_(),
-            adjp_,
-            (
-              - getCells(rest, startp_)
-              + FlowEquations::calcTransposedFlux(restPhi, U_, p_, rAU_)
-              + FlowEquations::calcTransposedPressureForce(xU, p_)
-            )()
-        );
-        const scalarField xp(adjp_.primitiveField());
-
-        // 4. Correct the velocity with the pressure
-        const surfaceScalarField differencep(FlowEquations::calcTransposedMassBalance(xp, phi_));
-        xU += rAUV_*FlowEquations::calcTransposedFluxU(differencep, U_);
-
-        // 5. Flux, explicit
-        const surfaceScalarField xPhi(restPhi - differencep - FlowEquations::calcTransposedMomentumPhi(xU, phi_, U_));
-
-        // 6. Turbulence again, now with the flow: this is Eq. (3.15) of the thesis
-        solveRoughly
-        (
-            nuTildaEqn_,
-            adjnuTilda_,
-            (
-                FlowEquations::calcTransposedMomentumNuTilda(xU, U_, nuTilda_, nut_, nu_, cv1_)
-              + FlowEquations::calcTransposedFluxNuTilda(xPhi, U_, p_, rAU_, nuTilda_, nut_, nu_, cv1_)
-            )()
-        );
-        xNuTilda -= adjnuTilda_.primitiveField();
-
         addU(result, xU);
         addCells(result, startp_, xp);
-        addPhi(result, xPhi);
+        addPhi(result, bPhi);
+        addPhi(result, FlowEquations::calcTransposedMassBalance(xp, phi_), -1.0);
+        addPhi(result, FlowEquations::calcTransposedMomentumPhi(xU, phi_, U_), -1.0);
+        addPhi(result, FlowDerivative::calcTransposedPhi(xNuTilda, phi_, nuTilda_), -1.0);
         addCells(result, startNuTilda_, xNuTilda);
 
         return result;
@@ -351,11 +471,6 @@ public:
         const scalar tolerance
     )
     {
-        // Do not print the rough solutions
-        const int debugScalar = SolverPerformance<scalar>::debug, debugVector = SolverPerformance<vector>::debug;
-        SolverPerformance<scalar>::debug = 0;
-        SolverPerformance<vector>::debug = 0;
-
         scalarField b(size_.size(), 0.0);
         addCells(b, startNuTilda_, source);
         b *= size_;     // now all equations have the unit of J
@@ -449,9 +564,6 @@ public:
         {
             WarningInFunction << "The full adjoint is not converged, rest = " << rest << endl;
         }
-
-        SolverPerformance<scalar>::debug = debugScalar;
-        SolverPerformance<vector>::debug = debugVector;
 
         adjU_.primitiveFieldRef() = getU(x);
         adjU_.correctBoundaryConditions();
