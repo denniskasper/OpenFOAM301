@@ -41,12 +41,12 @@ if (cellTest)
         // Forward perturbation
         nuTilda[cI] = initNuTilda[cI] + cellStep;
         nuTilda.correctBoundaryConditions();
-        const scalar cellForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+        const scalar cellForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDs);
 
         // Backward perturbation
         nuTilda[cI] = initNuTilda[cI] - cellStep;
         nuTilda.correctBoundaryConditions();
-        const scalar cellBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+        const scalar cellBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDs);
 
         // Set nuTilda to the initial state
         nuTilda[cI] = initNuTilda[cI];

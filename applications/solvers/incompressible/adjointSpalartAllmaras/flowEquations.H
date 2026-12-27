@@ -124,6 +124,39 @@ tmp<surfaceScalarField> calcTransposedMomentumPhi
 }
 
 
+// The friction at the faces of one patch, minus its transposed derivative with respect to U times adj (one
+// vector per face). A part goes directly to the cells (result), a part through the gradient (B)
+void addTransposedBoundaryFriction
+(
+    vectorField& result,
+    tensorField& B,
+    const label patchI,
+    const vectorField& adj,
+    const volVectorField& U,
+    const surfaceScalarField& nuEfff
+)
+{
+    const fvMesh& mesh = U.mesh();
+    const labelUList& faceCells = mesh.boundary()[patchI].faceCells();
+    const vectorField coeffsGrad(U.boundaryField()[patchI].gradientInternalCoeffs());
+
+    forAll(faceCells, fI)
+    {
+        const label P = faceCells[fI];
+        const vector& S = mesh.Sf().boundaryField()[patchI][fI];
+        const scalar magS = mesh.magSf().boundaryField()[patchI][fI];
+        const vector n = S/magS;
+
+        const vector friction = nuEfff.boundaryField()[patchI][fI]*adj[fI];
+        const tensor throughGrad(friction*S - 2.0/3.0*(friction & S)*I);
+
+        // At the boundary, OpenFOAM replaces the normal part of grad(U) by snGrad(U)
+        B[P] -= throughGrad - n*(n & throughGrad);
+        result[P] -= cmptMultiply(coeffsGrad[fI], magS*friction + (n & throughGrad));
+    }
+}
+
+
 // (dR_U/dU)^T*adjU
 //
 // Every face gives a part directly to its two cells (result) and a part through the gradient in the
@@ -233,24 +266,14 @@ tmp<vectorField> calcTransposedMomentumU
     {
         const labelUList& faceCells = mesh.boundary()[patchI].faceCells();
         const vectorField coeffsValue(U.boundaryField()[patchI].valueInternalCoeffs(weights.boundaryField()[patchI]));
-        const vectorField coeffsGrad(U.boundaryField()[patchI].gradientInternalCoeffs());
 
         forAll(faceCells, fI)
         {
             const label P = faceCells[fI];
-            const vector& S = Sf.boundaryField()[patchI][fI];
-            const scalar magS = mesh.magSf().boundaryField()[patchI][fI];
-            const vector n = S/magS;
 
             result[P] += phi.boundaryField()[patchI][fI]*cmptMultiply(coeffsValue[fI], adjU[P]);
-
-            const vector friction = nuEfff.boundaryField()[patchI][fI]*adjU[P];
-            const tensor throughGrad(friction*S - 2.0/3.0*(friction & S)*I);
-
-            // At the boundary, OpenFOAM replaces the normal part of grad(U) by snGrad(U)
-            B[P] -= throughGrad - n*(n & throughGrad);
-            result[P] -= cmptMultiply(coeffsGrad[fI], magS*friction + (n & throughGrad));
         }
+        addTransposedBoundaryFriction(result, B, patchI, vectorField(adjU, faceCells), U, nuEfff);
     }
 
     // bounded: - U*sum_f phi

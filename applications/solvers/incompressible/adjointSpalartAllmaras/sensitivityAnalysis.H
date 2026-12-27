@@ -25,7 +25,7 @@ scalar calcAdjointDotResidual
     const dimensionedScalar cv1,
     const word objectiveFunction,
     const vector vectorForce,
-    const label optimizationPatchIDsI
+    const labelList& optimizationPatchIDs
 )
 {
     const volScalarField d = SpalartAllmaras::d(mesh);
@@ -71,18 +71,12 @@ scalar calcAdjointDotResidual
     }
     else if(objectiveFunction.match("force"))
     {
-        //calculation of fT
-        volSymmTensorField devRhoReff = -1.0*rho*(nu + nut)*dev(twoSymm(fvc::grad(U)));
-        const volSymmTensorField::Boundary& devRhoReffb = devRhoReff.boundaryField();
-        
-        scalar fT_sum = gSum(mesh.Sf().boundaryField()[optimizationPatchIDsI] & devRhoReffb[optimizationPatchIDsI] & vectorForce);
-     
         forAll(RSA, cI)
         {
             toReturn += adjnuTilda[cI]*RSA[cI];
         }
         
-        toReturn += fT_sum;
+        toReturn += Force::calc(optimizationPatchIDs, vectorForce, U, p, nut, nu);
     }
 
     return toReturn;
@@ -117,8 +111,7 @@ scalar calcnuTildaFD
     const scalar relaxFac,
     const word caseExample,
     const vector vectorForce,
-    const label optimizationPatchIDsI,
-    const labelList optimizationPatchIDs
+    const labelList& optimizationPatchIDs
 )
 {
     const volScalarField d = SpalartAllmaras::d(mesh);
@@ -230,12 +223,7 @@ scalar calcnuTildaFD
     }
     else if(objectiveFunction.match("force"))
     {
-        //calculation of fT
-        volSymmTensorField devRhoReff = -1.0*rho*(nu + nut)*dev(twoSymm(fvc::grad(U))); 
-        const volSymmTensorField::Boundary& devRhoReffb = devRhoReff.boundaryField();
-        
-//         scalar fT_sum = gSum(mesh.Sf().boundaryField()[optimizationPatchIDsI] & devRhoReffb[optimizationPatchIDsI] & vectorForce);
-        toReturn = gSum(mesh.Sf().boundaryField()[optimizationPatchIDsI] & devRhoReffb[optimizationPatchIDsI] & vectorForce);
+        toReturn = Force::calc(optimizationPatchIDs, vectorForce, U, p, nut, nu);
     }
     
     return toReturn;

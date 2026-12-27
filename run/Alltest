@@ -21,7 +21,7 @@ maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points o
 maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
 maxErrorBumps=0.0001            # channelBump, J from all cells, heights of the bumps
 maxErrorFull=0.0005             # channelBump, flow and turbulence together, against simulations with foamRun
-maxErrorWing=0.01               # wing2D, the same
+maxErrorWing=0.01               # wing2D, the same, also for lift and drag
 
 # channelSmall, points of the upper, the lower and the upper wall
 selectedPoints="632 2 1283"
@@ -138,6 +138,7 @@ full()
     local case=$1 height=$2 limit=$3 time bump sign copy pid pids=() ok=0
     cd "$work/run/$case" && time=$(foamListTimes -latestTime) && cp -r . "../$case.full" || return
     sed -i -e "s/^fullAdjoint .*/fullAdjoint yes;/" \
+        -e "s/^objectiveFunction .*/objectiveFunction artificial;/" \
         -e "s/centre 7; width 2;/centre 0; width 4;/" \
         -e "s/^cellTest .*/cellTest no;/" \
         -e "s/^finiteDifference .*/finiteDifference none;/" \
@@ -152,7 +153,8 @@ full()
             # the flux belongs to the old mesh
             rm -r "$copy/0/phi" "$copy/0/uniform"
             sed -i -E 's/^(\s*)(p|U|nuTilda)(\s+)1e-[0-9]+;/\1\2\3'$limit';/' "$copy/system/fvSolution"
-            sed -i -e 's/^writeInterval .*/writeInterval 5000;/' -e 's/^writePrecision .*/writePrecision 15;/' "$copy/system/controlDict"
+            sed -i -e 's/^writeInterval .*/writeInterval 5000;/' -e 's/^writePrecision .*/writePrecision 15;/' \
+                -e 's/^        writeInterval .*/        writeInterval 1;/' "$copy/system/controlDict"
             # new points = old points + step * movement of the bump
             awk -v h="$sign$height" '
                 { line = $0; gsub(/[()]/, " ") }
@@ -162,6 +164,21 @@ full()
                 "$work/run/$case.full"/*/bump$bump "$work/run/$case/constant/polyMesh/points" > "$copy/constant/polyMesh/points"
             ( cd "$copy" && step "$case: foamRun, bump $bump$sign" foamRun ) & pids+=($!)
         done
+    done
+    for pid in "${pids[@]}"; do wait $pid || ok=1; done
+    return $ok
+}
+
+# forces <case>: adjoint of lift and drag
+forces()
+{
+    local name pid pids=() ok=0
+    for name in lift drag
+    do
+        cp -r "$work/run/$1" "$work/run/$1.$name" || return
+        # both directions are in the file, one of them is a comment. Keep only this one
+        sed -i -e "/^\(\/\/\)\?vector /{/\/\/ $name/!d}" -e "s/^\/\/vector /vector /" "$work/run/$1.$name/constant/optimizationProperties"
+        ( adjoint "$1.$name" ) & pids+=($!)
     done
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
@@ -183,7 +200,7 @@ spalartAllmaras()
     ( flow unitCubeSkewed && terms unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && terms channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
     ( flow channelBump && full channelBump 5e-5 1e-12 && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
-    ( flow wing2D && full wing2D 1e-6 1e-11 ) & pids+=($!)
+    ( flow wing2D && forces wing2D && full wing2D 1e-6 1e-11 ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -279,6 +296,14 @@ checkAll()
     check "momentum, nuTilda" $maxErrorTerms $cells fd adj
     column flowTestPhi 3 > fd; column flowTestPhi 2 > adj
     check "mass balance, flux" $maxErrorFlow $faces fd adj
+    # force <variables> <column>: velocity 0-2, pressure 3, nuTilda 4
+    force() { awk -v v="[$1]" -v c=$2 'NR > 1 && $2 ~ v { print $1 "." $2, $c }' $case.terms/flowTestForce.dat; }
+    force 0-2 4 > fd; force 0-2 3 > adj
+    check "force, velocity" $maxErrorFlow $velocities fd adj
+    force 3 4 > fd; force 3 3 > adj
+    check "force, pressure" $maxErrorFlow $cells fd adj
+    force 4 4 > fd; force 4 3 > adj
+    check "force, nuTilda" $maxErrorTerms $cells fd adj
     for patch
     do
         values $case.${patch%:*}/sensitivityDataFD.dat $step > fd
@@ -324,6 +349,18 @@ checkFull()
 echo "Flow and turbulence together, against simulations with foamRun"
 checkFull channelBump 5e-5 $maxErrorFull
 checkFull wing2D 1e-6 $maxErrorWing
+
+# coefficient <case> <column>: lift (4) or drag (3) of forceCoeffs, times 0.5*sqr(magUInf) = force
+coefficient() { awk -v c=$2 '!/^#/ { x = $c } END { printf "%.15g", 200*x }' "$work/run/$1/postProcessing/forceCoeffs/0/forceCoeffs.dat"; }
+for name in lift:4 drag:3
+do
+    for bump in 0 1 2
+    do
+        echo "$bump $(coefficient wing2D.bump$bump+ ${name#*:}) $(coefficient wing2D.bump$bump- ${name#*:})"
+    done | awk '{ printf "%s %.12g\n", $1, ($2 - $3)/2e-6 }' > fd
+    awk 'NR > 1 { print $1, $3 }' wing2D.${name%:*}/sensitivityDataBumpsAdj.dat > adj
+    check "wing2D, ${name%:*}" $maxErrorWing 3 fd adj
+done
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"

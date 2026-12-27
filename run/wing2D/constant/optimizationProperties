@@ -63,9 +63,10 @@ fullAdjoint             yes;
 fullAdjointTolerance    1e-9;
 
 // Objective Function
-objectiveFunction       artificial;  // artificial, coupling or force
+objectiveFunction       force;  // artificial, coupling or force
 
-// Direction of vector
-vector                  (1.0 1.0 0.0);
+// Direction of the force on the optimization patches. The wind has an angle of 3 degrees
+vector                  (-0.0523359562429 0.998629534755 0);  // lift
+//vector                  (0.998629534755 0.0523359562429 0);   // drag
 
 // ************************************************************************* //

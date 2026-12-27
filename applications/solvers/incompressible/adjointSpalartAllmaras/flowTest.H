@@ -350,6 +350,81 @@ if (termTest)
     Info<< "Flux, flux: largest error = " << 100.0*maxErrorFlux/maxFDFlux << " %" << endl;
     Info<< "Momentum, flux: largest error = " << 100.0*maxErrorMomentum/maxFDMomentum << " %" << endl;
 
+
+    // The force, see force.H, one value in one cell at a time. All patches are used here, not only the walls,
+    // and nut follows nuTilda. So all boundary conditions are tested. The force is linear in U and p
+    std::ofstream ofsForce("flowTestForce.dat", std::ofstream::out);
+    ofsForce << "cellID \t variable(0-2: U, 3: p, 4: nuTilda) \t adjoint \t FD\n";
+    ofsForce.precision(15);
+
+    labelList allPatchIDs(mesh.boundary().size());
+    forAll(allPatchIDs, patchI)
+    {
+        allPatchIDs[patchI] = patchI;
+    }
+    const vector e(0.6, 0.8, 0.0);
+    const vectorField forceU(Force::calcDJdU(allPatchIDs, e, U, nut, nu));
+    const scalarField forcep(Force::calcDJdp(allPatchIDs, e, p));
+    const scalarField forceNu(Force::calcDJdNuTilda(allPatchIDs, e, U, nuTilda, nut, nu, cv1));
+    scalarField maxErrorForce(5, 0.0), maxFDForce(5, 0.0);
+
+    auto writeForce = [&](const label cI, const label variable, const scalar adj, const scalar FD)
+    {
+        maxErrorForce[variable] = max(maxErrorForce[variable], mag(adj - FD));
+        maxFDForce[variable] = max(maxFDForce[variable], mag(FD));
+        ofsForce << cI << "\t" << variable << "\t" << adj << "\t" << FD << "\n";
+    };
+    auto force = [&]()
+    {
+        return Force::calc(allPatchIDs, e, U, p, nut, nu);
+    };
+
+    forAll(flowInitU, cI)  // Loop over all cells
+    {
+        for (direction cmpt = 0; cmpt < vector::nComponents; cmpt++)
+        {
+            if (mesh.solutionD()[cmpt] == -1) continue;  // direction that is not solved in 2D
+
+            U[cI][cmpt] = flowInitU[cI][cmpt] + stepU;
+            U.correctBoundaryConditions();
+            const scalar forw = force();
+            U[cI][cmpt] = flowInitU[cI][cmpt] - stepU;
+            U.correctBoundaryConditions();
+            writeForce(cI, cmpt, forceU[cI][cmpt], (forw - force())/(2.0*stepU));
+            U[cI] = flowInitU[cI];
+            U.correctBoundaryConditions();
+        }
+
+        p[cI] = initP[cI] + stepP;
+        p.correctBoundaryConditions();
+        const scalar forw = force();
+        p[cI] = initP[cI] - stepP;
+        p.correctBoundaryConditions();
+        writeForce(cI, 3, forcep[cI], (forw - force())/(2.0*stepP));
+        p[cI] = initP[cI];
+        p.correctBoundaryConditions();
+
+        scalar FD = 0.0;
+        for (label i = 1; i <= 2; i++)
+        {
+            changeNuTilda(cI, flowInitNuTilda[cI] + i*stepNu);
+            const scalar forwNu = force();
+            changeNuTilda(cI, flowInitNuTilda[cI] - i*stepNu);
+            FD += (i == 1 ? 8.0 : -1.0)/(12.0*stepNu)*(forwNu - force());
+        }
+        writeForce(cI, 4, forceNu[cI], FD);
+        nut[cI] = initNut[cI];
+        nut.correctBoundaryConditions();
+    }
+    ofsForce.close();
+
+    Info<< "Force: largest error for Ux, Uy, Uz, p, nuTilda =";
+    forAll(maxErrorForce, i)
+    {
+        Info<< " " << 100.0*maxErrorForce[i]/max(maxFDForce[i], vSmall);
+    }
+    Info<< " %" << endl;
+
     Info << "\n// * * * * * * * * * *           End flow test           * * * * * * * * * * //\n" << endl;
 
 } // Close flow test

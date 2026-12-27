@@ -47,6 +47,7 @@ using namespace Foam;
 #include "flowDerivative.H"
 #include "navierStokes.H"
 #include "flowEquations.H"
+#include "force.H"
 #include "coupledMatrix.H"
 #include "fullAdjoint.H"
 #include "sensitivityAnalysis.H"

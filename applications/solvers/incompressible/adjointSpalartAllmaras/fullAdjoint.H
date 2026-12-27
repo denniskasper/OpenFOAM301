@@ -1,7 +1,7 @@
 // The full adjoint: flow and turbulence together, Eq. (3.11) of the thesis with all unknowns of foamRun
 //
-//      (dR_U/dU)^T*adjU       +                       (dR_phi/dU)^T*adjPhi       + (dR_nuTilda/dU)^T*adjnuTilda       = 0
-//      (dR_U/dp)^T*adjU       +                       (dR_phi/dp)^T*adjPhi                                            = 0
+//      (dR_U/dU)^T*adjU       +                       (dR_phi/dU)^T*adjPhi       + (dR_nuTilda/dU)^T*adjnuTilda       = -dJ/dU
+//      (dR_U/dp)^T*adjU       +                       (dR_phi/dp)^T*adjPhi                                            = -dJ/dp
 //      (dR_U/dphi)^T*adjU     + (dR_p/dphi)^T*adjp  + (dR_phi/dphi)^T*adjPhi     + (dR_nuTilda/dphi)^T*adjnuTilda     = 0
 //      (dR_U/dnuTilda)^T*adjU +                       (dR_phi/dnuTilda)^T*adjPhi + (dR_nuTilda/dnuTilda)^T*adjnuTilda = -dJ/dnuTilda
 //
@@ -458,13 +458,15 @@ public:
     }
 
 
-    // Solve the exact equations with GMRES. source is -dJ/dnuTilda
+    // Solve the exact equations with GMRES. The sources are -dJ/dU, -dJ/dp and -dJ/dnuTilda
     //
     // Every step adds one approximate solution. GMRES chooses the best sum of all of them.
     // After maxVectors steps it starts again from the best solution, to limit the memory.
     void solve
     (
-        const scalarField& source,
+        const vectorField& sourceU,
+        const scalarField& sourcep,
+        const scalarField& sourceNuTilda,
         surfaceScalarField& adjPhi,
         const label maxSteps,
         const label maxVectors,
@@ -472,7 +474,9 @@ public:
     )
     {
         scalarField b(size_.size(), 0.0);
-        addCells(b, startNuTilda_, source);
+        addU(b, sourceU);
+        addCells(b, startp_, sourcep);
+        addCells(b, startNuTilda_, sourceNuTilda);
         b *= size_;     // now all equations have the unit of J
         const scalar sizeb = Foam::sqrt(gSumSqr(b));
 

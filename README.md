@@ -105,15 +105,13 @@ cp 440/nuTilda 440/adjnuTilda
 adjointSpalartAllmaras
 ```
 
-solves all adjoint equations together, in about 160 steps and 4 seconds. The sensitivities for three bumps on the wing are
+solves all adjoint equations together, in about 160 steps and 4 seconds. The objective function is the lift, `objectiveFunction force;` with the direction `vector` across the wind. For the drag, use the other `vector` in `constant/optimizationProperties`. The force is divided by the density, the lift is 109.9 and the drag 2.36. The change of the force for three bumps, for 1 m of height, is
 
-| bump | adjoint | new simulations with `foamRun` |
-|---|---|---|
-| 0 | 1.40673 | 1.40668 |
-| 1 | 0.58292 | 0.58292 |
-| 2 | 0.73102 | 0.73105 |
-
-The objective function is still the test function with `nuTilda` of all cells, not lift and drag.
+| bump | lift, adjoint | lift, new simulations with `foamRun` | drag, adjoint | drag, new simulations |
+|---|---|---|---|---|
+| 0 | 226.237 | 226.232 | 2.61474 | 2.61474 |
+| 1 | 341.671 | 341.653 | 2.94632 | 2.94642 |
+| 2 | -184.575 | -184.574 | 0.54884 | 0.54882 |
 
 Start the container and go to the case
 
@@ -214,7 +212,9 @@ The equations of the flow are in `flowEquations.H`. It contains the derivatives 
 
 The file `fullAdjoint.H` solves all adjoint equations together. It uses GMRES with a simplified matrix (`coupledMatrix.H`), where a cell only knows its direct neighbours. The simplified matrix only changes the number of steps, not the result. With `fullAdjointFill` in `constant/optimizationProperties` more entries are kept in it (default 4). GMRES stores `fullAdjointVectors` steps (default 200) before it starts again.
 
-The last test of `Alltest` compares it with six new simulations with `foamRun`, for `channelBump` and for `wing2D`: three bumps, each a bit higher and a bit lower. One of them changes the inlet of the channel. Tested are walls, inlet and outlet, without wall functions and with an objective function of `nuTilda`. Lift and drag are not possible yet, and it does not run in parallel.
+The last test of `Alltest` compares it with six new simulations with `foamRun`, for `channelBump` and for `wing2D`: three bumps, each a bit higher and a bit lower. One of them changes the inlet of the channel. The objective functions are the sum of `nuTilda`, and for the wing also lift and drag. Tested are walls, inlet and outlet, without wall functions. It does not run in parallel.
+
+The force is in `force.H`. It is the same as in `forceCoeffs` of OpenFOAM. `termTest` checks its derivatives in `flowTestForce.dat`.
 
 ## Reference
 

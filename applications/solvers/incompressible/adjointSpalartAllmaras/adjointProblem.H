@@ -107,22 +107,8 @@ else if(objectiveFunction.match("coupling"))
 }
 else if(objectiveFunction.match("force"))
 {
-        pNutpNuTilda = NavierStokes::calcDNuTdNuTilda(nuTilda, nu, cv1);
-        
-        volSymmTensorField devRhoReff = -1.0*rho*dev(twoSymm(fvc::grad(U))); 
-        const volSymmTensorField::Boundary& devRhoReffb = devRhoReff.boundaryField();
-        
-    forAll(optimizationPatchIDs, optimizationPatchIDsI)  // Loop over all optimization patches
-    {
-        label patchID = optimizationPatchIDs[optimizationPatchIDsI];
-        vectorField  d_fT_d_nut = mesh.Sf().boundaryField()[patchID] & devRhoReffb[patchID];
-        
-        forAll(d_fT_d_nut,fI)
-        {
-            label cellID = mesh.poly().boundary()[patchID].faceCells()[fI];
-            sourceCoeff[cellID] = -1.0*(d_fT_d_nut[fI] & vectorForce)*pNutpNuTilda[cellID];
-        }
-    }
+    // Minus the derivative of the force on the optimization patches
+    sourceCoeff = - Force::calcDJdNuTilda(optimizationPatchIDs, vectorForce, U, nuTilda, nut, nu, cv1);
 }
 else
 {

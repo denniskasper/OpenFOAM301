@@ -8,7 +8,22 @@ if (fullAdjoint)
         phi, U, p, nuTilda, nut, d, nu, sigma, kappa, cb1, cs, cv1, cw1, cw2, cw3,
         adjU, adjp, adjnuTilda, adjnuTildaEqn, fullAdjointFill
     );
-    equations.solve(adjSource.primitiveField(), adjPhi, fullAdjointSteps, fullAdjointVectors, fullAdjointTolerance);
+
+    // Minus the derivatives of the objective function
+    vectorField sourceU(mesh.nCells(), Zero);
+    scalarField sourcep(mesh.nCells(), 0.0);
+    if (objectiveFunction.match("force"))
+    {
+        sourceU = - Force::calcDJdU(optimizationPatchIDs, vectorForce, U, nut, nu);
+        sourcep = - Force::calcDJdp(optimizationPatchIDs, vectorForce, p);
+        Info<< "Force on the optimization patches, direction " << vectorForce << ": "
+            << Force::calc(optimizationPatchIDs, vectorForce, U, p, nut, nu) << endl;
+    }
+    equations.solve
+    (
+        sourceU, sourcep, adjSource.primitiveField(), adjPhi,
+        fullAdjointSteps, fullAdjointVectors, fullAdjointTolerance
+    );
 
     // Write to disk
     runTime.writeNow();
