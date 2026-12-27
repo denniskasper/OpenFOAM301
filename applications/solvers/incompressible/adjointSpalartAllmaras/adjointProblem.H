@@ -171,7 +171,20 @@ forAll(sourceCoeff, sourceCoeffI)
 }
 
 // Solve for the adjoint variables
-adjnuTildaEqn.solve();
+// The non-orthogonal part is not in the matrix. It is added to the source and updated until
+// adjnuTilda does not change anymore. On an orthogonal mesh it is zero.
+label adjIter = 0;
+scalar adjResidual = 1.0;
+adjnuTilda.primitiveFieldRef() = 0.0;
+
+while (adjIter < maxItr && adjResidual > eps)
+{
+    adjIter += 1;
+    Info<<"Iteration " << adjIter << endl;
+
+    sourceCoeff = adjSource.primitiveField() + NonOrthogonalPart::calcTransposed(mesh, nuTilda, adjnuTilda, sigma, nu, cb2);
+    adjResidual = adjnuTildaEqn.solve().initialResidual();
+}
 
 // Write to disk
 runTime.write();

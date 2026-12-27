@@ -35,6 +35,7 @@ using namespace Foam;
 
 // Include User directive
 #include "spalartAllmaras.H"
+#include "nonOrthogonalPart.H"
 #include "navierStokes.H"
 #include "sensitivityAnalysis.H"
 
