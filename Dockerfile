@@ -29,6 +29,10 @@ RUN : \
   && rm -rf /var/lib/apt/lists/* \
   && echo "source /opt/openfoam14/etc/bashrc" >> ~foam/.bashrc
 
+# the start script adds the group of the graphics card, which has no name in the image
+RUN : \
+  && sed -i 's/$(groups)/$(groups 2>\/dev\/null)/' /etc/bash.bashrc
+
 COPY --chown=foam ./applications /home/foam/applications
 
 USER foam
