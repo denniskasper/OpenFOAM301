@@ -1,7 +1,7 @@
 #!/bin/bash
 #-------------------------------------------------------------------------------
 # Builds both solvers from the source code in this repository, runs the cubes and
-# the small channel and compares the adjoint sensitivities with the finite differences.
+# the small channels and compares the adjoint sensitivities with the finite differences.
 # Works on a copy, no file is changed here.
 #
 # Start from the root of the repository:
@@ -15,7 +15,7 @@ maxErrorTurbulent=0.0001        # unitCubeTurbulent, strong turbulence
 maxErrorCells=0.00002           # J from all cells, the adjoint equation in every cell
 maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all points of a patch
 maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points of a patch
-maxErrorChannel=0.005           # channelSmall, J from all cells, all points of a patch
+maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
 
 # channelSmall, points of the upper, the lower and the upper wall
 selectedPoints="632 2 1283"
@@ -27,7 +27,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -r "$root/applications" "$work"
 mkdir "$work/run"
-for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent unitCubeSkewed channelSmall
+for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent unitCubeSkewed channelSmall channelBump
 do
     mkdir "$work/run/$case"
     for dir in 0 constant system
@@ -114,6 +114,7 @@ spalartAllmaras()
     ( flow unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
     ( flow unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
+    ( flow channelBump && allPoints channelBump inlet outlet walls ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -187,6 +188,9 @@ do
     values channelSmall.selected/sensitivityData$method.dat 1e-05 > selected
     check "selected points, $method" $maxErrorChannel 3 allSelected selected
 done
+
+echo
+checkAll channelBump 1e-05 600 $maxErrorChannel inlet:62 outlet:62 walls:84
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"

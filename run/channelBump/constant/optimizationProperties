@@ -1,0 +1,51 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  3.0.1                                 |
+|   \\  /    A nd           | Web:      www.OpenFOAM.org                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      optimizationProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Optimization patch names
+optimizationPatchNames  (walls);  // (patch1 patch2 ...)
+
+// Parameter for step size study
+stepStart               1e-5;
+stepStop                1e-5;
+stepSize                1e+1;
+
+// Analysis for (all selective none) nodes
+adjoint                 all;
+finiteDifference        all;
+
+// Select the global IDs
+globalIDsAdj            ();
+globalIDsFD             ();
+
+// Sultion criteria
+maxItr                  2000;
+eps                     1e-14;
+relaxFac                0.3;
+
+// Case
+caseExample             allCells; // unitCubeSpalartAllmaras, allCells, airFoil2D, wing3D or channel
+
+// Test the adjoint equation in every cell, writes cellTest.dat
+cellTest                yes;
+
+// Objective Function
+objectiveFunction       artificial;  // artificial, coupling or force
+
+// Direction of vector
+vector                  (1.0 1.0 0.0);
+
+// ************************************************************************* //

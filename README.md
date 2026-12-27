@@ -79,6 +79,8 @@ The case `unitCubeSkewed` is the turbulent cube with the top moved by 0.6 m, so 
 
 The case `channelSmall` is a 2D flow between two walls, a short and coarse version of the channel in chapter 7.2 of the thesis (600 cells). It takes 1 second for the flow (467 iterations) and about 20 seconds for `adjointSpalartAllmaras`, because it moves all 84 points of the walls for the finite differences.
 
+The case `channelBump` is the same channel with a smooth bump on the lower wall, 0.3 m high. The wall is curved, the mesh is tilted by up to 12 degrees and the air flows backwards behind the bump.
+
 Start the container and go to the case
 
 ```bash
@@ -150,7 +152,7 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs the four unit cubes and the small channel and compares the adjoint sensitivities with the finite differences. The turbulent cube, the skewed cube and the small channel run with an objective function that uses all cells, for all points of all patches. It takes about 40 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds both solvers from the source code, runs the four unit cubes and the two small channels and compares the adjoint sensitivities with the finite differences. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about 40 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
 
