@@ -42,8 +42,8 @@ using namespace Foam;
 #include "transposedGrad.H"
 #include "nonOrthogonalPart.H"
 #include "flowDerivative.H"
-#include "flowEquations.H"
 #include "navierStokes.H"
+#include "flowEquations.H"
 #include "sensitivityAnalysis.H"
 #include "bumps.H"
 

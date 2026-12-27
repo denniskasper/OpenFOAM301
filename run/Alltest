@@ -13,8 +13,9 @@ maxErrorLaplace=0.001           # unitCubeLaplace
 maxErrorSpalartAllmaras=0.002   # unitCubeSpalartAllmaras, weak turbulence
 maxErrorTurbulent=0.0001        # unitCubeTurbulent, strong turbulence
 maxErrorCells=0.00002           # J from all cells, the adjoint equation in every cell
-maxErrorTerms=0.00001           # every single term T1 to T5 in every cell, also for the velocity and the flux
-maxErrorFlow=0.000001           # flow equations, mass balance and pressure
+maxErrorTerms=0.00001           # every single term T1 to T5 in every cell, also for the velocity and the flux,
+                                # and 1/A in the flux equation
+maxErrorFlow=0.000001           # flow equations, the parts that are linear
 maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all points of a patch
 maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points of a patch
 maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
@@ -206,6 +207,13 @@ checkAll()
     check "momentum, pressure" $maxErrorFlow $cells fd adj
     column flowTestP 5 > fd; column flowTestP 4 > adj
     check "flux, pressure" $maxErrorFlow $cells fd adj
+    awk 'NR > 1 { print $1 "." $2, $4 }' $case.terms/flowTestU.dat > fd
+    awk 'NR > 1 { print $1 "." $2, $3 }' $case.terms/flowTestU.dat > adj
+    check "flux, velocity" $maxErrorFlow $velocities fd adj
+    column flowTestPhi 7 > fd; column flowTestPhi 6 > adj
+    check "flux, flux" $maxErrorTerms $faces fd adj
+    column flowTestNuTilda 3 > fd; column flowTestNuTilda 2 > adj
+    check "flux, nuTilda" $maxErrorTerms $cells fd adj
     column flowTestPhi 3 > fd; column flowTestPhi 2 > adj
     check "mass balance, flux" $maxErrorFlow $faces fd adj
     for patch

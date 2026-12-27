@@ -2,7 +2,7 @@ namespace NavierStokes
 {
 
 // Defining the derivative of the Navier-Stokes coupling term
-volScalarField calcDNuTdNuTilda
+tmp<volScalarField> calcDNuTdNuTilda
 (
     const volScalarField& nuTilda,
     const dimensionedScalar nu,
