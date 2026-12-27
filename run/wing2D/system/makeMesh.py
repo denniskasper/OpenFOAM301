@@ -5,6 +5,7 @@ Start in the case, inside the container:
 
     python3 system/makeMesh.py          coarse mesh, for the daily work
     python3 system/makeMesh.py fine     fine mesh, for the final check
+    python3 system/makeMesh.py fine optimization/heights.dat    with bumps of these heights
 
 The mesh is a ring. The first ring of cells lies on the wing, the last one on a circle far away:
 
@@ -16,6 +17,7 @@ The mesh is a ring. The first ring of cells lies on the wing, the last one on a 
 
 All lengths are in m, the wing is 1 m long.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -37,6 +39,8 @@ sizes = {
     ),
     'fine': dict(side=160, trailing=24, normal=110, first=5e-6, nose=5e-4),
 }
+
+heights = []    # of the bumps in constant/optimizationProperties, from the file
 
 
 def unit(v):
@@ -64,7 +68,21 @@ def wingLines(x):
 
     line = np.c_[x, middle]
     normal = unit(np.c_[-slope, 0*x + 1])
-    return line + half[:, None]*normal, line - half[:, None]*normal
+    upper, lower = line + half[:, None]*normal, line - half[:, None]*normal
+
+    # The same bumps as in bumps.H of adjointSpalartAllmaras: up on the upper side, down on the lower side
+    for (centre, width, up), height in zip(readBumps() if len(heights) else [], heights):
+        side = upper if up > 0 else lower
+        s = (side[:, 0] - centre)/width
+        side[:, 1] += height*up*np.where(abs(s) < 0.5, (1 + np.cos(2*np.pi*s))/2, 0)
+    return upper, lower
+
+
+def readBumps():
+    """centre, width and direction (1 = up, -1 = down) of every bump"""
+    text = re.sub('//.*', '', Path('constant/optimizationProperties').read_text())
+    bumps = re.findall(r'centre (\S+); width (\S+); direction \(0 (\S+) 0\);', text)
+    return np.array(bumps, float)
 
 
 def twoSided(n, first, last):
@@ -200,6 +218,8 @@ def writeMesh(X):
 
 if __name__ == '__main__':
     size = sys.argv[1] if len(sys.argv) > 1 else 'coarse'
+    if len(sys.argv) > 2:
+        heights = np.loadtxt(sys.argv[2])
     if size not in sizes:
         sys.exit(f'Choose one of: {" ".join(sizes)}')
     if not Path('system/controlDict').exists():

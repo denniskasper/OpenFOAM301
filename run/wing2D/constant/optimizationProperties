@@ -31,9 +31,18 @@ finiteDifference        none;
 // Only the part of the wall moves that faces the direction.
 bumps
 (
-    { centre 0.3; width 0.5; direction (0 1 0); }    // upper side, in front
-    { centre 0.7; width 0.4; direction (0 1 0); }    // upper side, behind
-    { centre 0.35; width 0.5; direction (0 -1 0); }  // lower side
+    // upper side, from the nose to the back
+    { centre 0.15; width 0.3; direction (0 1 0); }
+    { centre 0.3; width 0.4; direction (0 1 0); }
+    { centre 0.5; width 0.4; direction (0 1 0); }
+    { centre 0.7; width 0.4; direction (0 1 0); }
+    { centre 0.85; width 0.3; direction (0 1 0); }
+    // lower side
+    { centre 0.15; width 0.3; direction (0 -1 0); }
+    { centre 0.3; width 0.4; direction (0 -1 0); }
+    { centre 0.5; width 0.4; direction (0 -1 0); }
+    { centre 0.7; width 0.4; direction (0 -1 0); }
+    { centre 0.85; width 0.3; direction (0 -1 0); }
 );
 
 // The mesh moves along with the wall, up to this distance from the wall

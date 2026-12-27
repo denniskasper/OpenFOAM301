@@ -105,13 +105,28 @@ cp 440/nuTilda 440/adjnuTilda
 adjointSpalartAllmaras
 ```
 
-solves all adjoint equations together, in about 160 steps and 4 seconds. The objective function is the lift, `objectiveFunction force;` with the direction `vector` across the wind. For the drag, use the other `vector` in `constant/optimizationProperties`. The force is divided by the density, the lift is 109.9 and the drag 2.36. The change of the force for three bumps, for 1 m of height, is
+solves all adjoint equations together, in about 160 steps and 4 seconds. The objective function is the lift, `objectiveFunction force;` with the direction `vector` across the wind. For the drag, use the other `vector` in `constant/optimizationProperties`. The force is divided by the density, the lift is 109.9 and the drag 2.36. The shape parameters are the heights of ten bumps, five on each side. The change of the force for some of them, for 1 m of height, is
 
 | bump | lift, adjoint | lift, new simulations with `foamRun` | drag, adjoint | drag, new simulations |
 |---|---|---|---|---|
-| 0 | 226.237 | 226.232 | 2.61474 | 2.61474 |
-| 1 | 341.671 | 341.653 | 2.94632 | 2.94642 |
-| 2 | -184.575 | -184.574 | 0.54884 | 0.54882 |
+| 0 | 148.382 | 148.382 | 2.24517 | 2.24510 |
+| 1 | 179.194 | 179.194 | 2.21573 | 2.21572 |
+| 4 | 614.139 | 614.139 | 4.43383 | 4.43388 |
+| 9 | -944.048 | -944.047 | -1.42104 | -1.42112 |
+
+To optimize the shape, start in the container, after `makeMesh.py`
+
+```bash
+python3 system/optimize.py
+```
+
+It searches the shape with the least drag that has 3 % more lift and the same area of the cross-section. Every step is one flow solution and one adjoint solution for lift and for drag. It takes 7 steps and a bit more than one minute. The results are in the folder `optimization`: the heights of the bumps, the lift, area and drag of every step, and one case per step. To check the shape on a new mesh, `python3 system/makeMesh.py fine optimization/heights.dat` creates a mesh around the changed wing. The change of the forces is
+
+| | lift | area | drag |
+|---|---|---|---|
+| `optimize.py`, the mesh moves along | +3.00 % | 0 | +0.40 % |
+| new coarse mesh | +2.99 % | 0 | +0.46 % |
+| new fine mesh | +2.99 % | 0 | +0.32 % |
 
 Start the container and go to the case
 
@@ -193,7 +208,7 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs the four unit cubes, the two small channels and the wing and compares the adjoint sensitivities with the finite differences. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about one minute and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds both solvers from the source code, runs the four unit cubes, the two small channels and the wing and compares the adjoint sensitivities with the finite differences. It also runs three steps of `optimize.py`. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about two minutes and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
 

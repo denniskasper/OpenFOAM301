@@ -22,6 +22,8 @@ maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells
 maxErrorBumps=0.0001            # channelBump, J from all cells, heights of the bumps
 maxErrorFull=0.0005             # channelBump, flow and turbulence together, against simulations with foamRun
 maxErrorWing=0.01               # wing2D, the same, also for lift and drag
+maxErrorOptimize=0.02           # wing2D, lift and area after three steps of optimize.py
+maxDragOptimize=0.45            # wing2D, and how much more drag there may be
 
 # channelSmall, points of the upper, the lower and the upper wall
 selectedPoints="632 2 1283"
@@ -130,6 +132,12 @@ terms()
     adjoint "$1.terms"
 }
 
+# bumps <case>: the bumps that are compared with new simulations
+bumps() { [ $1 = wing2D ] && echo 1 4 9 || echo 0 1 2; }
+
+# bumpsAdjoint <case>: the adjoint sensitivities of these bumps
+bumpsAdjoint() { awk -v b=" $(bumps ${1%.*}) " 'NR > 1 && index(b, " " $1 " ") { print $1, $3 }' $1/sensitivityDataBumpsAdj.dat; }
+
 # full <case> <step> <limit>: adjoint of the flow and the turbulence together, and new simulations with
 # higher and lower bumps. They stop at this limit of the residuals.
 # In channelBump, the second bump is moved to the inlet, so that the inlet changes too
@@ -144,7 +152,7 @@ full()
         -e "s/^finiteDifference .*/finiteDifference none;/" \
         "../$case.full/constant/optimizationProperties"
     adjoint "$case.full" || return
-    for bump in 0 1 2
+    for bump in $(bumps $case)
     do
         for sign in + -
         do
@@ -184,6 +192,15 @@ forces()
     return $ok
 }
 
+# optimize <case>: three steps of the optimization, in a copy
+optimize()
+{
+    cp -r "$work/run/$1" "$work/run/$1.optimize" && cd "$work/run/$1.optimize" || return
+    rm -rf [1-9]* postProcessing
+    sed -i -e "s/^maxSteps = .*/maxSteps = 3/" system/optimize.py
+    PATH="$FOAM_USER_APPBIN:$PATH" step "$1: optimize.py" python3 system/optimize.py
+}
+
 # objective <case>: J from all cells of the last time, the sum of (1 + sin(3.7*i))*nuTilda
 objective()
 {
@@ -200,7 +217,7 @@ spalartAllmaras()
     ( flow unitCubeSkewed && terms unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && terms channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
     ( flow channelBump && full channelBump 5e-5 1e-12 && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
-    ( flow wing2D && forces wing2D && full wing2D 1e-6 1e-11 ) & pids+=($!)
+    ( flow wing2D && { optimize wing2D & pid=$!; forces wing2D && full wing2D 1e-6 1e-11 && wait $pid; } ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -338,11 +355,11 @@ echo
 checkFull()
 {
     local bump
-    for bump in 0 1 2
+    for bump in $(bumps $1)
     do
         echo "$bump $(objective $1.bump$bump+) $(objective $1.bump$bump-)"
     done | awk -v h=$2 '{ printf "%s %.12g\n", $1, ($2 - $3)/(2*h) }' > fd
-    awk 'NR > 1 { print $1, $3 }' $1.full/sensitivityDataBumpsAdj.dat > adj
+    bumpsAdjoint $1.full > adj
     check "$1" $3 3 fd adj
 }
 
@@ -354,13 +371,25 @@ checkFull wing2D 1e-6 $maxErrorWing
 coefficient() { awk -v c=$2 '!/^#/ { x = $c } END { printf "%.15g", 200*x }' "$work/run/$1/postProcessing/forceCoeffs/0/forceCoeffs.dat"; }
 for name in lift:4 drag:3
 do
-    for bump in 0 1 2
+    for bump in $(bumps wing2D)
     do
         echo "$bump $(coefficient wing2D.bump$bump+ ${name#*:}) $(coefficient wing2D.bump$bump- ${name#*:})"
     done | awk '{ printf "%s %.12g\n", $1, ($2 - $3)/2e-6 }' > fd
-    awk 'NR > 1 { print $1, $3 }' wing2D.${name%:*}/sensitivityDataBumpsAdj.dat > adj
+    bumpsAdjoint wing2D.${name%:*} > adj
     check "wing2D, ${name%:*}" $maxErrorWing 3 fd adj
 done
+
+# optimize.py: 3 % more lift, the same area, only a little more drag
+awk -v limit=$maxErrorOptimize -v maxDrag=$maxDragOptimize '
+    /^#/ { next }
+    !n++ { lift = 1.03*$2; area = $3; drag = $4 }
+    { l = 100*($2/lift - 1); a = 100*($3/area - 1); d = 100*($4/drag - 1) }
+    END {
+        ok = n == 4 && l^2 <= limit^2 && a^2 <= limit^2 && d <= maxDrag
+        printf "%-6s  wing2D, optimize.py: lift %+.4f %%, area %+.4f %% from the goal (limit %s %%), drag %+.3f %% (limit %s %%)\n",
+            ok ? "ok" : "FAILED", l, a, limit, d, maxDrag
+        exit !ok
+    }' wing2D.optimize/optimization/history.dat || fail=1
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"

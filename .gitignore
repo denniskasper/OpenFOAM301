@@ -6,6 +6,7 @@ linux64*/
 /run/*/constant/polyMesh/
 /run/*/[1-9]*/
 /run/*/postProcessing/
+/run/*/optimization/
 /run/*/sensitivityData*
 /run/*/cellTest.dat
 /run/*/termTest*.dat
