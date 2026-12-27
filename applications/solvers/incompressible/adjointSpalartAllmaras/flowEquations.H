@@ -5,7 +5,6 @@
 //      flux            R_phi = phi - calcFlux(U, p, rAU)
 //
 // and their derivatives, transposed, times the adjoint variables adjU, adjp and adjPhi.
-// Done so far: everything but the momentum equation with respect to nuTilda (coupling term).
 //
 // Only correct for: gradSchemes      Gauss linear;
 //                   snGradSchemes, laplacianSchemes      corrected (or orthogonal meshes)
@@ -266,6 +265,62 @@ tmp<vectorField> calcTransposedMomentumU
     }
 
     return tResult + TransposedGrad::calc(U, B);
+}
+
+
+// (dR_U/dnuTilda)^T*adjU, the coupling term: nuTilda -> nut -> friction at the faces
+//
+// A change in one cell changes the friction at all its faces, so also the momentum of its neighbours
+tmp<scalarField> calcTransposedMomentumNuTilda
+(
+    const vectorField& adjU,
+    const volVectorField& U,
+    const volScalarField& nuTilda,
+    const volScalarField& nut,      // only its boundary conditions are used
+    const dimensionedScalar nu,
+    const dimensionedScalar cv1
+)
+{
+    const fvMesh& mesh = U.mesh();
+    const labelUList& owner = mesh.owner();
+    const labelUList& neighbour = mesh.neighbour();
+    const surfaceScalarField& weights = mesh.weights();
+
+    // Friction for nuEff = 1, see calcMomentum
+    const surfaceVectorField friction
+    (
+        fvc::snGrad(U)*mesh.magSf() + fvc::dotInterpolate(mesh.Sf(), dev2(T(fvc::grad(U))))
+    );
+
+    tmp<scalarField> tResult(new scalarField(mesh.nCells(), 0.0));
+    scalarField& result = tResult.ref();
+
+    forAll(owner, fI)  // Loop over the internal faces
+    {
+        const label P = owner[fI];
+        const label N = neighbour[fI];
+
+        // What one cell gains, the other one loses
+        const scalar s = friction[fI] & (adjU[P] - adjU[N]);
+
+        result[P] -= weights[fI]*s;
+        result[N] -= (1.0 - weights[fI])*s;
+    }
+    forAll(nut.boundaryField(), patchI)
+    {
+        const labelUList& faceCells = mesh.boundary()[patchI].faceCells();
+        const scalarField coeffsNut(nut.boundaryField()[patchI].valueInternalCoeffs(weights.boundaryField()[patchI]));
+
+        forAll(faceCells, fI)
+        {
+            const label P = faceCells[fI];
+            result[P] -= coeffsNut[fI]*(friction.boundaryField()[patchI][fI] & adjU[P]);
+        }
+    }
+
+    result *= NavierStokes::calcDNuTdNuTilda(nuTilda, nu, cv1)().primitiveField();
+
+    return tResult;
 }
 
 

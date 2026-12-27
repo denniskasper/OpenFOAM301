@@ -205,16 +205,18 @@ if (termTest)
         << kinks << " values where the limiter switches" << endl;
 
 
-    // nuTilda in the flux equation, one cell at a time. It changes nut and then 1/A
+    // nuTilda in the flux and in the momentum equation, one cell at a time. It changes nut, and then
+    // 1/A and the friction
     std::ofstream ofsFlowNu("flowTestNuTilda.dat", std::ofstream::out);
-    ofsFlowNu << "cellID \t adjointFlux \t FDFlux\n";
+    ofsFlowNu << "cellID \t adjointFlux \t FDFlux \t adjointMomentum \t FDMomentum\n";
     ofsFlowNu.precision(15);
 
     const scalarField flowInitNuTilda = nuTilda.primitiveField();
     const scalarField initNut = nut.primitiveField();
     const scalar stepNu = 5e-4*gMax(flowInitNuTilda);
     const scalarField adjFluxNu(FlowEquations::calcTransposedFluxNuTilda(vPhi, U, p, rAU, nuTilda, nut, nu, cv1));
-    scalarField FDFluxNu(mesh.nCells());
+    const scalarField adjMomentumNu(FlowEquations::calcTransposedMomentumNuTilda(vU, U, nuTilda, nut, nu, cv1));
+    scalarField FDFluxNu(mesh.nCells()), FDMomentumNu(mesh.nCells());
 
     auto changeNuTilda = [&](const label cI, const scalar value)
     {
@@ -226,15 +228,17 @@ if (termTest)
     forAll(flowInitNuTilda, cI)  // Loop over all cells
     {
         // The effect is small, so the step must be large. Four points instead of two make up for it
-        scalar FD = 0.0;
+        scalar FD = 0.0, FDMomentum = 0.0;
         for (label i = 1; i <= 2; i++)
         {
             changeNuTilda(cI, flowInitNuTilda[cI] + i*stepNu);
-            const scalar forw = sumFlux();
+            const scalar forw = sumFlux(), forwMomentum = sumMomentum();
             changeNuTilda(cI, flowInitNuTilda[cI] - i*stepNu);
-            const scalar back = sumFlux();
+            const scalar back = sumFlux(), backMomentum = sumMomentum();
 
-            FD += (i == 1 ? 8.0 : -1.0)*(forw - back)/(12.0*stepNu);
+            const scalar factor = (i == 1 ? 8.0 : -1.0)/(12.0*stepNu);
+            FD += factor*(forw - back);
+            FDMomentum += factor*(forwMomentum - backMomentum);
         }
 
         // Set nut to the initial state
@@ -242,11 +246,16 @@ if (termTest)
         nut.correctBoundaryConditions();
 
         FDFluxNu[cI] = FD;
-        ofsFlowNu << cI << "\t" << adjFluxNu[cI] << "\t" << FDFluxNu[cI] << "\n";
+        FDMomentumNu[cI] = FDMomentum;
+        ofsFlowNu
+            << cI << "\t" << adjFluxNu[cI] << "\t" << FDFluxNu[cI]
+            << "\t" << adjMomentumNu[cI] << "\t" << FDMomentumNu[cI] << "\n";
     }
     ofsFlowNu.close();
 
     Info<< "Flux, nuTilda: largest error = " << 100.0*max(mag(adjFluxNu - FDFluxNu)())/max(mag(FDFluxNu)()) << " %" << endl;
+    Info<< "Momentum, nuTilda: largest error = "
+        << 100.0*max(mag(adjMomentumNu - FDMomentumNu)())/max(mag(FDMomentumNu)()) << " %" << endl;
 
 
     // Flux in the mass balance and in the flux equation, one face at a time

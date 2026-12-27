@@ -222,6 +222,8 @@ checkAll()
     check "momentum, velocity" $maxErrorTerms $velocities fd adj
     column flowTestPhi 9 > fd; column flowTestPhi 8 > adj
     check "momentum, flux" $maxErrorTerms $faces fd adj
+    column flowTestNuTilda 5 > fd; column flowTestNuTilda 4 > adj
+    check "momentum, nuTilda" $maxErrorTerms $cells fd adj
     column flowTestPhi 3 > fd; column flowTestPhi 2 > adj
     check "mass balance, flux" $maxErrorFlow $faces fd adj
     for patch

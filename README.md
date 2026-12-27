@@ -178,7 +178,7 @@ Another test checks the derivative of every single term T1 to T5 of the turbulen
 
 The same test checks the derivatives with respect to the velocity (only in T2 and T5) and the flux (only in T1), in `termTestU.dat` and `termTestPhi.dat`. They are in `flowDerivative.H`. The solver writes them as the fields `adjSourceU` and `adjSourcePhi`. These are the right-hand sides for the adjoint equation of the flow, which is not complete yet.
 
-The equations of the flow are in `flowEquations.H`. So far it contains everything but the momentum equation with respect to `nuTilda`. The adjoint of `div(phi,U)` is only written for `upwind`, `linearUpwind` and `linearUpwindV`. With other schemes it stops with an error message. `termTest` also checks them and writes `flowTestP.dat`, `flowTestU.dat`, `flowTestPhi.dat` and `flowTestNuTilda.dat`: the derivatives, the momentum equation and its coefficient 1/A against the matrix of OpenFOAM, and the flux against `phi` of `foamRun`.
+The equations of the flow are in `flowEquations.H`. It contains the derivatives with respect to `U`, `p`, `phi` and `nuTilda`, but not yet with respect to the mesh. The adjoint of `div(phi,U)` is only written for `upwind`, `linearUpwind` and `linearUpwindV`. With other schemes it stops with an error message. `termTest` also checks them and writes `flowTestP.dat`, `flowTestU.dat`, `flowTestPhi.dat` and `flowTestNuTilda.dat`: the derivatives, the momentum equation and its coefficient 1/A against the matrix of OpenFOAM, and the flux against `phi` of `foamRun`.
 
 ## Reference
 
