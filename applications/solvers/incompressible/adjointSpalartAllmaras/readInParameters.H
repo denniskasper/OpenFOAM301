@@ -36,3 +36,6 @@ const word caseExample = optimizationProperties.lookup("caseExample");
 
 // Test the adjoint equation in every cell
 const Switch cellTest = optimizationProperties.lookupOrDefault<Switch>("cellTest", false);
+
+// Test the derivative of every single term T1 to T5 in every cell
+const Switch termTest = optimizationProperties.lookupOrDefault<Switch>("termTest", false);

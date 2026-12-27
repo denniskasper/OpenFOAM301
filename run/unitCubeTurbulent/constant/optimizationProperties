@@ -42,6 +42,9 @@ caseExample             unitCubeSpalartAllmaras; // unitCubeSpalartAllmaras, all
 // Test the adjoint equation in every cell, writes cellTest.dat
 cellTest                no;
 
+// Test the derivative of every single term T1 to T5, writes termTest.dat
+termTest                no;
+
 // Objective Function
 objectiveFunction       artificial;  // artificial, coupling or force
 

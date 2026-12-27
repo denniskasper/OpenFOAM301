@@ -1,35 +1,9 @@
-// Computing the derivative of T2
-const volScalarField dT2dNuTilda = SpalartAllmaras::calcDT2dNuTilda(d, nuTilda, U, nu, kappa, cb1, cv1, cs);
-
-// Computing the derivative of T5
-const volScalarField dT5dNuTilda = SpalartAllmaras::calcDT5dNuTilda(d, nuTilda, U, nu, cv1, kappa, cw1, cw2, cw3, cs);
-
-// Computing the factor of T4: d(cb2/sigma*|grad(nuTilda)|^2) = 2*cb2/sigma*grad(nuTilda) & grad(dnuTilda)
-const volVectorField dT4dGradNuTilda = 2.0*cb2/sigma*fvc::grad(nuTilda);
-
-// Compute adjoint matrix
-fvScalarMatrix adjnuTildaEqn
-(   
-    // T1
-    fvm::div(phi, adjnuTilda)  // OK
-    
-    // T2
-    - fvm::Sp(dT2dNuTilda, adjnuTilda)  // OK
-    
-    // T3a
-    - fvm::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), adjnuTilda)  // OK
-
-    // T3b
-    - fvm::div(fvc::snGrad(nuTilda)*mesh.magSf()/sigma, adjnuTilda)  // OK
-
-    // T4, grad(dnuTilda) is the sum of Sf*dnuTilda over the faces, one component after the other
-    - dT4dGradNuTilda.component(vector::X)*fvm::div(mesh.Sf().component(vector::X), adjnuTilda, "div(Sf,adjnuTilda)")
-    - dT4dGradNuTilda.component(vector::Y)*fvm::div(mesh.Sf().component(vector::Y), adjnuTilda, "div(Sf,adjnuTilda)")
-    - dT4dGradNuTilda.component(vector::Z)*fvm::div(mesh.Sf().component(vector::Z), adjnuTilda, "div(Sf,adjnuTilda)")
-    
-    // T5
-    + fvm::Sp(dT5dNuTilda, adjnuTilda)  // OK
-);
+// Compute adjoint matrix, the sum of the derivatives of T1 to T5 (see terms.H)
+fvScalarMatrix adjnuTildaEqn(Terms::derivative(1, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3));
+for (label term = 2; term <= 5; term++)
+{
+    adjnuTildaEqn += Terms::derivative(term, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3);
+}
 
 // Get the off-diagonal terms
 scalarField& upper = adjnuTildaEqn.upper();

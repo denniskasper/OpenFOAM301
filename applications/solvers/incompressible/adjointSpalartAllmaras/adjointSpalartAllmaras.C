@@ -35,6 +35,7 @@ using namespace Foam;
 
 // Include User directive
 #include "spalartAllmaras.H"
+#include "terms.H"
 #include "nonOrthogonalPart.H"
 #include "navierStokes.H"
 #include "sensitivityAnalysis.H"
@@ -76,6 +77,8 @@ int main(int argc, char *argv[])
     Info << "\n// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //" << endl;
     Info << "// * * * * * * * * * *       Sensitivity analysis        * * * * * * * * * * //\n" << endl;
     
+    #include "termTest.H"
+
     #include "cellTest.H"
 
     #include "adjointMethod.H"

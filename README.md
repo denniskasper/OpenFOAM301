@@ -174,6 +174,8 @@ cellTest                yes;
 
 The solver then writes `cellTest.dat` and the field `cellTestError` for ParaView, in percent of the largest source term.
 
+Another test checks the derivative of every single term T1 to T5 of the turbulence equation, so two mistakes cannot hide each other. Set `termTest yes;`. The solver then prints the largest error of each term and writes `termTest.dat`. The terms are in `terms.H`.
+
 ## Reference
 
 [1] Docker build process [CFDEngine1](https://github.com/CFDEngine/simple-openfoam-dockerfile/), [CFDEngine2](https://www.cfdengine.com/blog/how-to-install-openfoam-anywhere-with-docker)  

@@ -13,6 +13,7 @@ maxErrorLaplace=0.001           # unitCubeLaplace
 maxErrorSpalartAllmaras=0.002   # unitCubeSpalartAllmaras, weak turbulence
 maxErrorTurbulent=0.0001        # unitCubeTurbulent, strong turbulence
 maxErrorCells=0.00002           # J from all cells, the adjoint equation in every cell
+maxErrorTerms=0.00001           # every single term T1 to T5 in every cell
 maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all points of a patch
 maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points of a patch
 maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
@@ -107,15 +108,27 @@ selected()
     adjoint "$case.selected"
 }
 
+# terms <case>: every single term of the Spalart-Allmaras equation
+terms()
+{
+    cp -r "$work/run/$1" "$work/run/$1.terms" || return
+    sed -i -e "s/^termTest .*/termTest yes;/" \
+        -e "s/^cellTest .*/cellTest no;/" \
+        -e "s/^adjoint .*/adjoint none;/" \
+        -e "s/^finiteDifference .*/finiteDifference none;/" \
+        "$work/run/$1.terms/constant/optimizationProperties"
+    adjoint "$1.terms"
+}
+
 spalartAllmaras()
 {
     build adjointSpalartAllmaras || return
     local pid pids=() ok=0
     ( flow unitCubeSpalartAllmaras && adjoint unitCubeSpalartAllmaras ) & pids+=($!)
-    ( flow unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
-    ( flow unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
-    ( flow channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
-    ( flow channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
+    ( flow unitCubeTurbulent && terms unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
+    ( flow unitCubeSkewed && terms unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
+    ( flow channelSmall && terms channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
+    ( flow channelBump && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -162,11 +175,17 @@ echo
 # checkAll <case> <step size> <cells> <limit> <patch:points> ...: results of allPoints
 checkAll()
 {
-    local case=$1 step=$2 cells=$3 limit=$4 patch; shift 4
+    local case=$1 step=$2 cells=$3 limit=$4 patch term; shift 4
     echo "$case with J from all cells"
     awk 'NR > 1 { print $1, $6 }' $case.inlet/cellTest.dat > fd
     awk 'NR > 1 { print $1, $5 }' $case.inlet/cellTest.dat > adj
     check "adjoint equation" $maxErrorCells $cells fd adj
+    for term in 1 2 3 4 5
+    do
+        awk -v c=$((3*term + 1)) 'NR > 1 { print $1, $c }' $case.terms/termTest.dat > fd
+        awk -v c=$((3*term)) 'NR > 1 { print $1, $c }' $case.terms/termTest.dat > adj
+        check "term T$term" $maxErrorTerms $cells fd adj
+    done
     for patch
     do
         values $case.${patch%:*}/sensitivityDataFD.dat $step > fd

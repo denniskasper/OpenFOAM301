@@ -28,29 +28,14 @@ scalar calcAdjointDotResidual
 )
 {
     const volScalarField d = SpalartAllmaras::d(mesh);
-    const volScalarField chi = SpalartAllmaras::chi(nuTilda, nu);
-    const volScalarField fv1 = SpalartAllmaras::fv1(chi, cv1);
-    const volScalarField fv2 = SpalartAllmaras::fv2(chi, fv1);
-    const volScalarField Stilda = SpalartAllmaras::Stilda(chi, fv1, nuTilda, U, d, kappa, cs);
+    const surfaceScalarField phi = linearInterpolate(U) & mesh.Sf();
     
-     const surfaceScalarField phi = linearInterpolate(U) & mesh.Sf();
-    
-    // Compute Spalart-Allmaras residual   
-    volScalarField  RSA = 
-        // T1
-        fvc::div(phi, nuTilda)
-        
-        // T2
-        - cb1*Stilda*nuTilda  // original       
-
-        // T3
-        - fvc::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), nuTilda)
-        
-        // T4
-        - cb2/sigma*magSqr(fvc::grad(nuTilda))
-        
-        // T5
-        +  cw1*SpalartAllmaras::fw(Stilda, nuTilda, d, kappa, cw2, cw3)*sqr(nuTilda/d);
+    // Compute Spalart-Allmaras residual, the sum of T1 to T5 (see terms.H)
+    volScalarField RSA(Terms::value(1, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3));
+    for (label term = 2; term <= 5; term++)
+    {
+        RSA += Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3);
+    }
 
     forAll(RSA, cI)
     {
