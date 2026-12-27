@@ -38,7 +38,6 @@ divSchemes
     div(phi,U)                          bounded Gauss linearUpwindV grad(U);
     div(phi,nuTilda)                    bounded Gauss upwind;
     div(phi,adjnuTilda)                 bounded Gauss upwind;
-    div((interpolate(U)&Sf),nuTilda)    bounded Gauss upwind;
     div(((snGrad(nuTilda)*magSf)|sigma),adjnuTilda) Gauss linear;  // T3b, not bounded: this flux is not divergence free
     div(Sf,adjnuTilda)                  Gauss linear;  // T4, same scheme as grad(nuTilda)
     div((nuEff*dev2(T(grad(U)))))       Gauss linear;

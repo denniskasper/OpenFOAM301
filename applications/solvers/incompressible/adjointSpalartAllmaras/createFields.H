@@ -26,9 +26,9 @@ volVectorField U
     mesh
 );
 
-// Flux from the velocity, the same as in sensitivityAnalysis.H. The file phi of
-// the flow solver is not used: it differs slightly, and it does not follow the
-// mesh when a node is moved.
+// Flux of the flow solver. It comes from the pressure equation and is not the same as the
+// interpolated velocity. Like the velocity, it is held when the mesh is moved.
+Info<< "Reading field phi\n" << endl;
 const surfaceScalarField phi
 (
     IOobject
@@ -36,10 +36,10 @@ const surfaceScalarField phi
         "phi",
         runTime.name(),
         mesh,
-        IOobject::NO_READ,
-        IOobject::NO_WRITE
+        IOobject::MUST_READ,
+        IOobject::AUTO_WRITE
     ),
-    linearInterpolate(U) & mesh.Sf()
+    mesh
 );
 
 Info << "Reading field nut\n" << endl;

@@ -42,11 +42,11 @@ if (adjAnalysis.match("bumps") || fdAnalysis.match("bumps"))
 
                 // Forward perturbation
                 mesh.setPoints(initMeshPoints + FDStep*V[bumpI]);
-                const scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+                const scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
 
                 // Backward perturbation
                 mesh.setPoints(initMeshPoints - FDStep*V[bumpI]);
-                const scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+                const scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
 
                 // Write to file
                 ofsBumpsAdj << bumpI << "\t" << FDStep << "\t" << (lambdaDotResForw - lambdaDotResBack)/(2.0*FDStep) << "\n";
@@ -73,11 +73,11 @@ if (adjAnalysis.match("bumps") || fdAnalysis.match("bumps"))
 
                 // Forward perturbation
                 mesh.setPoints(initMeshPoints + FDStep*V[bumpI]);
-                const scalar nuTildaForw = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, 0, optimizationPatchIDs);
+                const scalar nuTildaForw = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, phi, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, 0, optimizationPatchIDs);
 
                 // Backward perturbation
                 mesh.setPoints(initMeshPoints - FDStep*V[bumpI]);
-                const scalar nuTildaBack = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, 0, optimizationPatchIDs);
+                const scalar nuTildaBack = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, phi, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, 0, optimizationPatchIDs);
 
                 // Write to file
                 ofsBumpsFD << bumpI << "\t" << FDStep << "\t" << (nuTildaForw - nuTildaBack)/(2.0*FDStep) << "\n";

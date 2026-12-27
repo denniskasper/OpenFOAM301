@@ -81,7 +81,7 @@ The case `channelSmall` is a 2D flow between two walls, a short and coarse versi
 
 The case `channelBump` is the same channel with a smooth bump on the lower wall, 0.3 m high. The wall is curved, the mesh is tilted by up to 12 degrees and the air flows backwards behind the bump.
 
-This case also shows how to use bumps as shape parameters. A bump is one number, its height, and it moves many mesh points together. Set `adjoint` and `finiteDifference` to `bumps` in `constant/optimizationProperties` and list the bumps there. The results are in `sensitivityDataBumpsAdj.dat` and `sensitivityDataBumpsFD.dat`, and the movement of the mesh is in the fields `bump0`, `bump1`, ... for ParaView. The velocity is held, so this is not yet the full change of the objective function.
+This case also shows how to use bumps as shape parameters. A bump is one number, its height, and it moves many mesh points together. Set `adjoint` and `finiteDifference` to `bumps` in `constant/optimizationProperties` and list the bumps there. The results are in `sensitivityDataBumpsAdj.dat` and `sensitivityDataBumpsFD.dat`, and the movement of the mesh is in the fields `bump0`, `bump1`, ... for ParaView. The velocity and the flux are held, so this is not yet the full change of the objective function.
 
 Start the container and go to the case
 
@@ -112,34 +112,34 @@ adjointSpalartAllmaras
 Expected output, at the end
 
 ```bash
-Iteration = 36
-DILUPBiCG:  Solving for nuTilda, Initial residual = 1.29386799484e-12, Final residual = 8.28967962212e-24, No Iterations 3
+Iteration = 52
+DILUPBiCG:  Solving for nuTilda, Initial residual = 1.04183951192e-14, Final residual = 5.59263943772e-22, No Iterations 2
 
-Iteration = 37
-DILUPBiCG:  Solving for nuTilda, Initial residual = 9.11306711496e-13, Final residual = 3.41406058772e-24, No Iterations 3
+Iteration = 53
+DILUPBiCG:  Solving for nuTilda, Initial residual = 8.05891962665e-15, Final residual = 2.25346494695e-22, No Iterations 2
 
 ...
 
 End
 ```
 
-The sensitivities are written to `sensitivityDataAdj.dat` (adjoint method) and `sensitivityDataFD.dat` (finite differences). For the points of figure 6.7 in the thesis, they are
+The sensitivities are written to `sensitivityDataAdj.dat` (adjoint method) and `sensitivityDataFD.dat` (finite differences). For two points they are
 
 | point | adjoint | finite differences | relative error |
 |---|---|---|---|
-| 116 | -2.392e-05 | -2.392e-05 | below 0.001 % |
-| 117 | 1.642e-05 | 1.642e-05 | below 0.001 % |
+| 116 | 6.498e-06 | 6.498e-06 | below 0.001 % |
+| 117 | 7.775e-06 | 7.775e-06 | below 0.001 % |
 
-The thesis has 0.17 % and 0.11 % here. This came from the scheme `bounded Gauss linear` for the term T3b, which is now `Gauss linear`.
+These are the points of figure 6.7 in the thesis, but not the same numbers (-2.400e-05 and 1.645e-05 with the equation of the thesis). The solver now solves exactly the same turbulence equation as `foamRun`, and the thesis differs in two places:
 
-The terms T3 and T4 are now written in the same form as in OpenFOAM. With the form of the thesis, the sensitivities in the table are 0.2 to 0.4 % larger
+| | OpenFOAM, used here | thesis |
+|---|---|---|
+| T3 + T4 | `- laplacian(nuEff, nuTilda) - cb2/sigma*\|grad(nuTilda)\|^2` | `- (1 + cb2)*laplacian(nuEff, nuTilda) + cb2*nuEff*laplacian(nuTilda)` |
+| flux | `phi` of the flow solver, held like the velocity | interpolated velocity, changes when the mesh is moved |
 
-```
-OpenFOAM    - laplacian(nuEff, nuTilda) - cb2/sigma*|grad(nuTilda)|^2
-thesis      - (1 + cb2)*laplacian(nuEff, nuTilda) + cb2*nuEff*laplacian(nuTilda)
-```
+T3 and T4 are the same on paper, but not on a mesh. The flux makes the large difference here: if it is held, the transport term T1 does not depend on the mesh points anymore. Its change belongs to the adjoint of the flow, which is not part of the solver yet.
 
-Both are the same on paper, but not on a mesh. The adjoint solver must solve the same equation as `foamRun`.
+The relative errors in the thesis, 0.17 % and 0.11 %, came from the scheme `bounded Gauss linear` for the term T3b, which is now `Gauss linear`.
 
 Meshes and results are not tracked by git. To start again, delete them with
 

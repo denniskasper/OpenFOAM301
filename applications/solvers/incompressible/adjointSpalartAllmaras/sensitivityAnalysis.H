@@ -9,6 +9,7 @@ scalar calcAdjointDotResidual
     const volScalarField& nut,
     const volScalarField& adjnuTilda,
     const volVectorField& U,
+    const surfaceScalarField& phi,
     const volScalarField& p,
     const volVectorField& dStar,
     const dimensionedScalar rho,
@@ -28,8 +29,6 @@ scalar calcAdjointDotResidual
 )
 {
     const volScalarField d = SpalartAllmaras::d(mesh);
-    const surfaceScalarField phi = linearInterpolate(U) & mesh.Sf();
-    
     // Compute Spalart-Allmaras residual, the sum of T1 to T5 (see terms.H)
     volScalarField RSA(Terms::value(1, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3));
     for (label term = 2; term <= 5; term++)
@@ -96,6 +95,7 @@ scalar calcnuTildaFD
     const fvMesh& mesh,
     const Time& runTime,
     const volVectorField& U,
+    const surfaceScalarField& phi,
     const volScalarField& p,
     const volVectorField& dStar,
     volScalarField& nut,
@@ -122,8 +122,6 @@ scalar calcnuTildaFD
 )
 {
     const volScalarField d = SpalartAllmaras::d(mesh);
-    
-    const surfaceScalarField phi = linearInterpolate(U) & mesh.Sf();
     
     label iter = 0;
     scalar maxResidual = 1.0;
