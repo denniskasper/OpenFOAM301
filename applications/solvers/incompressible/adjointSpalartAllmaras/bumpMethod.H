@@ -42,11 +42,19 @@ if (adjAnalysis.match("bumps") || fdAnalysis.match("bumps"))
 
                 // Forward perturbation
                 mesh.setPoints(initMeshPoints + FDStep*V[bumpI]);
-                const scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+                scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+                if (fullAdjoint)
+                {
+                    lambdaDotResForw += FullAdjoint::calcAdjointDotFlow(adjU, adjp, adjPhi, phi, U, p, nut, nu);
+                }
 
                 // Backward perturbation
                 mesh.setPoints(initMeshPoints - FDStep*V[bumpI]);
-                const scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+                scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, 0);
+                if (fullAdjoint)
+                {
+                    lambdaDotResBack += FullAdjoint::calcAdjointDotFlow(adjU, adjp, adjPhi, phi, U, p, nut, nu);
+                }
 
                 // Write to file
                 ofsBumpsAdj << bumpI << "\t" << FDStep << "\t" << (lambdaDotResForw - lambdaDotResBack)/(2.0*FDStep) << "\n";

@@ -20,6 +20,9 @@ Author
 #include "fvc.H"
 #include "linear.H"
 #include "boundedConvectionScheme.H"
+#include "gaussConvectionScheme.H"
+#include "upwind.H"
+#include "scalarMatrices.H"
 #include "constrainHbyA.H"
 #include "extrapolatedCalculatedFvPatchFields.H"
 using namespace Foam;
@@ -45,6 +48,7 @@ using namespace Foam;
 #include "flowDerivative.H"
 #include "navierStokes.H"
 #include "flowEquations.H"
+#include "fullAdjoint.H"
 #include "sensitivityAnalysis.H"
 #include "bumps.H"
 
@@ -89,6 +93,8 @@ int main(int argc, char *argv[])
     #include "flowTest.H"
 
     #include "cellTest.H"
+
+    #include "fullAdjointProblem.H"
 
     #include "adjointMethod.H"
     

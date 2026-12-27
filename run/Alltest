@@ -20,6 +20,7 @@ maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all point
 maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points of a patch
 maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
 maxErrorBumps=0.0001            # channelBump, J from all cells, heights of the bumps
+maxErrorFull=0.0005             # channelBump, flow and turbulence together, against simulations with foamRun
 
 # channelSmall, points of the upper, the lower and the upper wall
 selectedPoints="632 2 1283"
@@ -122,6 +123,49 @@ terms()
     adjoint "$1.terms"
 }
 
+# full <case>: adjoint of the flow and the turbulence together, and new simulations with higher and lower bumps.
+# The second bump is moved to the inlet, so that the inlet changes too
+full()
+{
+    local case=$1 time bump sign copy pid pids=() ok=0
+    cd "$work/run/$case" && time=$(foamListTimes -latestTime) && cp -r . "../$case.full" || return
+    sed -i -e "s/^fullAdjoint .*/fullAdjoint yes;/" \
+        -e "s/centre 7; width 2;/centre 0; width 4;/" \
+        -e "s/^cellTest .*/cellTest no;/" \
+        -e "s/^finiteDifference .*/finiteDifference none;/" \
+        "../$case.full/constant/optimizationProperties"
+    adjoint "$case.full" || return
+    for bump in 0 1 2
+    do
+        for sign in + -
+        do
+            copy="$work/run/$case.bump$bump$sign"
+            mkdir "$copy" && cp -r "$work/run/$case"/{constant,system} "$copy" && cp -r "$work/run/$case/$time" "$copy/0" || return
+            # the flux belongs to the old mesh
+            rm -r "$copy/0/phi" "$copy/0/uniform"
+            sed -i -E 's/^(\s*)(p|U|nuTilda)(\s+)1e-8;/\1\2\31e-12;/' "$copy/system/fvSolution"
+            sed -i 's/^writeInterval .*/writeInterval 2000;/' "$copy/system/controlDict"
+            # new points = old points + step * movement of the bump
+            awk -v h="${sign}5e-5" '
+                { line = $0; gsub(/[()]/, " ") }
+                line !~ /^\([^ ]+ [^ ]+ [^ ]+\)$/ { if (NR != FNR) print line; next }
+                NR == FNR { x[n] = $1; y[n] = $2; z[n++] = $3; next }
+                { printf "(%.15g %.15g %.15g)\n", $1 + h*x[i], $2 + h*y[i], $3 + h*z[i++] }' \
+                "$work/run/$case.full"/*/bump$bump "$work/run/$case/constant/polyMesh/points" > "$copy/constant/polyMesh/points"
+            ( cd "$copy" && step "$case: foamRun, bump $bump$sign" foamRun ) & pids+=($!)
+        done
+    done
+    for pid in "${pids[@]}"; do wait $pid || ok=1; done
+    return $ok
+}
+
+# objective <case>: J from all cells of the last time, the sum of (1 + sin(3.7*i))*nuTilda
+objective()
+{
+    awk '$1 == ")" { exit } list { J += (1 + sin(3.7*i++))*$1 } $1 == "(" { list = 1 } END { printf "%.15g\n", J }' \
+        "$work/run/$1/$(cd "$work/run/$1" && foamListTimes -latestTime)/nuTilda"
+}
+
 spalartAllmaras()
 {
     build adjointSpalartAllmaras || return
@@ -130,7 +174,7 @@ spalartAllmaras()
     ( flow unitCubeTurbulent && terms unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
     ( flow unitCubeSkewed && terms unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && terms channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
-    ( flow channelBump && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
+    ( flow channelBump && full channelBump && terms channelBump && allPoints channelBump inlet outlet walls && adjoint channelBump ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -254,6 +298,15 @@ checkAll channelBump 1e-05 600 1200 1250 $maxErrorChannel inlet:62 outlet:62 wal
 awk 'NR > 1 { print $1, $3 }' channelBump/sensitivityDataBumpsFD.dat > fd
 awk 'NR > 1 { print $1, $3 }' channelBump/sensitivityDataBumpsAdj.dat > adj
 check "heights of the bumps" $maxErrorBumps 3 fd adj
+
+echo
+echo "channelBump, flow and turbulence together, against simulations with foamRun"
+for bump in 0 1 2
+do
+    echo "$bump $(objective channelBump.bump$bump+) $(objective channelBump.bump$bump-)"
+done | awk '{ printf "%s %.12g\n", $1, ($2 - $3)/1e-4 }' > fd
+awk 'NR > 1 { print $1, $3 }' channelBump.full/sensitivityDataBumpsAdj.dat > adj
+check "heights of the bumps" $maxErrorFull 3 fd adj
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"

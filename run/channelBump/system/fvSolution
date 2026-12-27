@@ -47,6 +47,19 @@ solvers
         tolerance        1e-21;
         relTol           0.0;
     }
+
+    // for fullAdjoint, only solved roughly (relTol 0.01)
+    adjU
+    {
+        solver           PBiCGStab;
+        preconditioner   DILU;
+    }
+
+    adjp
+    {
+        solver           PCG;
+        preconditioner   DIC;
+    }
 }
 
 SIMPLE

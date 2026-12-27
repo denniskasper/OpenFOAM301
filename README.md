@@ -81,7 +81,17 @@ The case `channelSmall` is a 2D flow between two walls, a short and coarse versi
 
 The case `channelBump` is the same channel with a smooth bump on the lower wall, 0.3 m high. The wall is curved, the mesh is tilted by up to 12 degrees and the air flows backwards behind the bump.
 
-This case also shows how to use bumps as shape parameters. A bump is one number, its height, and it moves many mesh points together. Set `adjoint` and `finiteDifference` to `bumps` in `constant/optimizationProperties` and list the bumps there. The results are in `sensitivityDataBumpsAdj.dat` and `sensitivityDataBumpsFD.dat`, and the movement of the mesh is in the fields `bump0`, `bump1`, ... for ParaView. The velocity and the flux are held, so this is not yet the full change of the objective function.
+This case also shows how to use bumps as shape parameters. A bump is one number, its height, and it moves many mesh points together. Set `adjoint` and `finiteDifference` to `bumps` in `constant/optimizationProperties` and list the bumps there. The results are in `sensitivityDataBumpsAdj.dat` and `sensitivityDataBumpsFD.dat`, and the movement of the mesh is in the fields `bump0`, `bump1`, ... for ParaView. The velocity and the flux are held, so this is not the full change of the objective function.
+
+For the full change, set `fullAdjoint yes;` and `finiteDifference none;`. The solver then solves the adjoint equations of the velocity, the pressure, the flux and the turbulence together. This takes 123 steps and less than a second. The sensitivities for the three bumps are
+
+| bump | flow held | full change | new simulations with `foamRun` |
+|---|---|---|---|
+| 0 | -0.0245078 | 0.0551623 | 0.0551623 |
+| 1 | -0.0027528 | -0.0229294 | -0.0229294 |
+| 2 | -0.0115056 | 0.0031952 | 0.0031952 |
+
+The solver entries `adjU` and `adjp` are needed in `system/fvSolution`.
 
 Start the container and go to the case
 
@@ -137,7 +147,7 @@ These are the points of figure 6.7 in the thesis, but not the same numbers (-2.4
 | T3 + T4 | `- laplacian(nuEff, nuTilda) - cb2/sigma*\|grad(nuTilda)\|^2` | `- (1 + cb2)*laplacian(nuEff, nuTilda) + cb2*nuEff*laplacian(nuTilda)` |
 | flux | `phi` of the flow solver, held like the velocity | interpolated velocity, changes when the mesh is moved |
 
-T3 and T4 are the same on paper, but not on a mesh. The flux makes the large difference here: if it is held, the transport term T1 does not depend on the mesh points anymore. Its change belongs to the adjoint of the flow, which is not part of the solver yet.
+T3 and T4 are the same on paper, but not on a mesh. The flux makes the large difference here: if it is held, the transport term T1 does not depend on the mesh points anymore. Its change belongs to the adjoint of the flow, see `fullAdjoint` in the case `channelBump`.
 
 The relative errors in the thesis, 0.17 % and 0.11 %, came from the scheme `bounded Gauss linear` for the term T3b, which is now `Gauss linear`.
 
@@ -163,7 +173,7 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs the four unit cubes and the two small channels and compares the adjoint sensitivities with the finite differences. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about 40 seconds and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds both solvers from the source code, runs the four unit cubes and the two small channels and compares the adjoint sensitivities with the finite differences. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about one minute and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
 
@@ -176,9 +186,11 @@ The solver then writes `cellTest.dat` and the field `cellTestError` for ParaView
 
 Another test checks the derivative of every single term T1 to T5 of the turbulence equation, so two mistakes cannot hide each other. Set `termTest yes;`. The solver then prints the largest error of each term and writes `termTest.dat`. The terms are in `terms.H`.
 
-The same test checks the derivatives with respect to the velocity (only in T2 and T5) and the flux (only in T1), in `termTestU.dat` and `termTestPhi.dat`. They are in `flowDerivative.H`. The solver writes them as the fields `adjSourceU` and `adjSourcePhi`. These are the right-hand sides for the adjoint equation of the flow, which is not complete yet.
+The same test checks the derivatives with respect to the velocity (only in T2 and T5) and the flux (only in T1), in `termTestU.dat` and `termTestPhi.dat`. They are in `flowDerivative.H`. The solver writes them as the fields `adjSourceU` and `adjSourcePhi`. These are the right-hand sides for the adjoint equation of the flow.
 
-The equations of the flow are in `flowEquations.H`. It contains the derivatives with respect to `U`, `p`, `phi` and `nuTilda`, but not yet with respect to the mesh. The adjoint of `div(phi,U)` is only written for `upwind`, `linearUpwind` and `linearUpwindV`. With other schemes it stops with an error message. `termTest` also checks them and writes `flowTestP.dat`, `flowTestU.dat`, `flowTestPhi.dat` and `flowTestNuTilda.dat`: the derivatives, the momentum equation and its coefficient 1/A against the matrix of OpenFOAM, and the flux against `phi` of `foamRun`.
+The equations of the flow are in `flowEquations.H`. It contains the derivatives with respect to `U`, `p`, `phi` and `nuTilda`. The derivative with respect to the mesh is computed with a small movement of the points. The adjoint of `div(phi,U)` is only written for `upwind`, `linearUpwind` and `linearUpwindV`. With other schemes it stops with an error message. `termTest` also checks them and writes `flowTestP.dat`, `flowTestU.dat`, `flowTestPhi.dat` and `flowTestNuTilda.dat`: the derivatives, the momentum equation and its coefficient 1/A against the matrix of OpenFOAM, and the flux against `phi` of `foamRun`.
+
+The file `fullAdjoint.H` solves all adjoint equations together. The last test of `Alltest` compares it with six new simulations with `foamRun`: three bumps, each a bit higher and a bit lower. One of them changes the inlet. Tested are the walls, the inlet and the outlet of `channelBump`, without wall functions and with an objective function of `nuTilda`. Lift and drag are not possible yet.
 
 ## Reference
 

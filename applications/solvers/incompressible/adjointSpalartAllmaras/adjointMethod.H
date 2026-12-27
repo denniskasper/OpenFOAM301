@@ -83,6 +83,10 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
 
                 // calculate adjoint dot residual
                 scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDsI);
+                if (fullAdjoint)
+                {
+                    lambdaDotResForw += FullAdjoint::calcAdjointDotFlow(adjU, adjp, adjPhi, phi, U, p, nut, nu);
+                }
                 
                 
                 // Backward perturbation
@@ -104,6 +108,10 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
 
                 // Calculate adjoint dot residual
                 scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDsI);
+                if (fullAdjoint)
+                {
+                    lambdaDotResBack += FullAdjoint::calcAdjointDotFlow(adjU, adjp, adjPhi, phi, U, p, nut, nu);
+                }
 
                 // Calculate sensitivity
                 scalar adjSens = (lambdaDotResForw - lambdaDotResBack)/(2.0*FDStep);

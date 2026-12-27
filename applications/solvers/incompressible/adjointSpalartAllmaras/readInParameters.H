@@ -39,3 +39,9 @@ const Switch cellTest = optimizationProperties.lookupOrDefault<Switch>("cellTest
 
 // Test the derivative of every single term T1 to T5 in every cell
 const Switch termTest = optimizationProperties.lookupOrDefault<Switch>("termTest", false);
+
+// Solve the adjoint of the flow and of the turbulence together, see fullAdjoint.H
+const Switch fullAdjoint = optimizationProperties.lookupOrDefault<Switch>("fullAdjoint", false);
+const scalar fullAdjointTolerance = optimizationProperties.lookupOrDefault<scalar>("fullAdjointTolerance", 1e-10);
+const label fullAdjointSteps = optimizationProperties.lookupOrDefault<label>("fullAdjointSteps", 1000);
+const label fullAdjointVectors = optimizationProperties.lookupOrDefault<label>("fullAdjointVectors", 200);

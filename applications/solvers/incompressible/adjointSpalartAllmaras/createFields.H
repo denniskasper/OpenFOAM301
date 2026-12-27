@@ -162,6 +162,51 @@ surfaceScalarField adjSourcePhi
     dimensionedScalar("adjSourcePhi", dimless, scalar(0.0))
 );
 
+// Adjoint variables of the flow, see fullAdjoint.H. They have the boundary conditions of U and p with the value 0
+Info << "Create fields adjU, adjp and adjPhi\n" << endl;
+
+volVectorField adjU
+(
+    IOobject
+    (
+        "adjU",
+        runTime.name(),
+        mesh,
+        IOobject::NO_READ,
+        IOobject::AUTO_WRITE
+    ),
+    U
+);
+adjU == dimensionedVector(U.dimensions(), Zero);
+
+volScalarField adjp
+(
+    IOobject
+    (
+        "adjp",
+        runTime.name(),
+        mesh,
+        IOobject::NO_READ,
+        IOobject::AUTO_WRITE
+    ),
+    p
+);
+adjp == dimensionedScalar(p.dimensions(), 0.0);
+
+surfaceScalarField adjPhi
+(
+    IOobject
+    (
+        "adjPhi",
+        runTime.name(),
+        mesh,
+        IOobject::NO_READ,
+        IOobject::AUTO_WRITE
+    ),
+    mesh,
+    dimensionedScalar("adjPhi", dimless, scalar(0.0))
+);
+
 // create field for adjoint sensitivities
 Info << "Create field adjSensField\n" << endl;
 
