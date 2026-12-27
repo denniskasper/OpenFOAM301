@@ -14,6 +14,7 @@ maxErrorSpalartAllmaras=0.002   # unitCubeSpalartAllmaras, weak turbulence
 maxErrorTurbulent=0.0001        # unitCubeTurbulent, strong turbulence
 maxErrorCells=0.00002           # J from all cells, the adjoint equation in every cell
 maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all points of a patch
+maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points of a patch
 maxErrorChannel=0.005           # channelSmall, J from all cells, all points of a patch
 
 # channelSmall, points of the upper, the lower and the upper wall
@@ -26,7 +27,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -r "$root/applications" "$work"
 mkdir "$work/run"
-for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent channelSmall
+for case in unitCubeLaplace unitCubeSpalartAllmaras unitCubeTurbulent unitCubeSkewed channelSmall
 do
     mkdir "$work/run/$case"
     for dir in 0 constant system
@@ -111,6 +112,7 @@ spalartAllmaras()
     local pid pids=() ok=0
     ( flow unitCubeSpalartAllmaras && adjoint unitCubeSpalartAllmaras ) & pids+=($!)
     ( flow unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
+    ( flow unitCubeSkewed && allPoints unitCubeSkewed inlet outlet walls optPatch ) & pids+=($!)
     ( flow channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
@@ -172,6 +174,8 @@ checkAll()
 }
 
 checkAll unitCubeTurbulent 1e-06 216 $maxErrorPatches inlet:49 outlet:49 walls:133 optPatch:49
+echo
+checkAll unitCubeSkewed 1e-06 216 $maxErrorSkewed inlet:49 outlet:49 walls:133 optPatch:49
 echo
 checkAll channelSmall 1e-05 600 $maxErrorChannel inlet:62 outlet:62 walls:84
 
