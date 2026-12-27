@@ -176,7 +176,7 @@ if (termTest)
     ofsTermPhi << "faceID \t adjoint1 \t FD1\n";
     ofsTermPhi.precision(15);
 
-    const surfaceScalarField termAdjPhi(FlowDerivative::calcTransposedPhi(adjnuTilda, phi, nuTilda));
+    const surfaceScalarField termAdjPhi(FlowDerivative::calcTransposedPhi(adjnuTilda.primitiveField(), phi, nuTilda));
     const scalar termStepPhi = 1e-7*gMax(mag(phi.primitiveField())());
     scalar maxErrorPhi = 0.0, maxFDPhi = 0.0;
 

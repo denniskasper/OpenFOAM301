@@ -25,6 +25,29 @@ if (termTest)
     Info<< "Flux: largest rest = "
         << 100.0*max(mag(phi - phiEqn)).value()/maxPhi << " % of the largest flux" << endl;
 
+    Info<< "Momentum: largest rest = "
+        << 100.0*max(mag(FlowEquations::calcMomentum(phi, U, p, nut, nu))())
+          /max(mag(FlowEquations::calcPressureForce(p))()) << " % of the largest pressure force" << endl;
+
+    // The momentum equation must be the same as in foamRun, also if U is not the solution
+    const vectorField flowInitU = U.primitiveField();
+    forAll(flowInitU, cI)
+    {
+        U[cI] *= 1.0 + 0.1*Foam::cos(1.1*cI);
+    }
+    U.correctBoundaryConditions();
+    const vectorField momentumTest(FlowEquations::calcMomentum(phi, U, p, nutFoam, nu));
+    const vectorField momentumFoam
+    (
+        ((fvm::div(phi, U) + turbulence->divDevSigma(U)) & U)().primitiveField()*mesh.V()
+      + FlowEquations::calcPressureForce(p)
+    );
+    U.primitiveFieldRef() = flowInitU;
+    U.correctBoundaryConditions();
+
+    Info<< "Momentum: largest difference to the matrix of OpenFOAM = "
+        << 100.0*max(mag(momentumTest - momentumFoam)())/max(mag(momentumFoam)()) << " %" << endl;
+
     // Any vectors v will do, one for each equation
     vectorField vU(mesh.nCells());
     scalarField vp(mesh.nCells());
@@ -50,6 +73,10 @@ if (termTest)
     auto sumForce = [&]()
     {
         return sum(vU & FlowEquations::calcPressureForce(p));
+    };
+    auto sumMomentum = [&]()
+    {
+        return sum(vU & FlowEquations::calcMomentum(phi, U, p, nut, nu));
     };
     auto sumFlux = [&]()
     {
@@ -104,15 +131,18 @@ if (termTest)
     Info<< "Flux, pressure: largest error = " << 100.0*max(mag(adjFlux - FDFlux)())/max(mag(FDFlux)()) << " %" << endl;
 
 
-    // Velocity in the flux equation, one component in one cell at a time. It is linear in U
+    // Velocity, one component in one cell at a time. The flux equation is linear in U
     std::ofstream ofsFlowU("flowTestU.dat", std::ofstream::out);
-    ofsFlowU << "cellID \t component \t adjointFlux \t FDFlux\n";
+    ofsFlowU << "cellID \t component \t adjointFlux \t FDFlux \t adjointMomentum \t FDMomentum"
+        << " \t momentum \t momentum(OpenFOAM)\n";
     ofsFlowU.precision(15);
 
-    const vectorField flowInitU = U.primitiveField();
     const scalar stepU = gMax(mag(flowInitU)());
     const vectorField adjFluxU(FlowEquations::calcTransposedFluxU(vPhi, U));
-    scalar maxErrorU = 0.0, maxFDU = 0.0;
+    const vectorField adjMomentumU(FlowEquations::calcTransposedMomentumU(vU, phi, U, nut, nu));
+    scalar maxErrorU = 0.0, maxFDU = 0.0, maxErrorMomentumU = 0.0, maxFDMomentumU = 0.0;
+    const scalar maxAdjMomentumU = max(mag(adjMomentumU)());
+    label kinks = 0;
 
     forAll(flowInitU, cI)  // Loop over all cells
     {
@@ -128,6 +158,29 @@ if (termTest)
             U.correctBoundaryConditions();
             const scalar back = sumFlux();
 
+            // Momentum: linearUpwindV has a limiter, so the step must be small
+            const scalar h = 1e-7*stepU;
+            auto momentumAt = [&](const scalar change)
+            {
+                U[cI][cmpt] = flowInitU[cI][cmpt] + change;
+                U.correctBoundaryConditions();
+                return sumMomentum();
+            };
+            const scalar mid = momentumAt(0.0);
+            const scalar forw1 = momentumAt(h), forw2 = momentumAt(2.0*h);
+            const scalar back1 = momentumAt(-h), back2 = momentumAt(-2.0*h);
+
+            // Slopes on the two sides. They are different where the limiter just switches, and then the
+            // adjoint must be equal to one of them
+            const scalar right = (4.0*forw1 - 3.0*mid - forw2)/(2.0*h);
+            const scalar left = (3.0*mid - 4.0*back1 + back2)/(2.0*h);
+            scalar FDMomentum = (forw1 - back1)/(2.0*h);
+            if (mag(right - left) > 1e-6*maxAdjMomentumU)
+            {
+                kinks++;
+                FDMomentum = mag(right - adjMomentumU[cI][cmpt]) < mag(left - adjMomentumU[cI][cmpt]) ? right : left;
+            }
+
             // Set U to the initial state
             U[cI] = flowInitU[cI];
             U.correctBoundaryConditions();
@@ -135,12 +188,21 @@ if (termTest)
             const scalar FD = (forw - back)/(2.0*stepU);
             maxErrorU = max(maxErrorU, mag(adjFluxU[cI][cmpt] - FD));
             maxFDU = max(maxFDU, mag(FD));
-            ofsFlowU << cI << "\t" << label(cmpt) << "\t" << adjFluxU[cI][cmpt] << "\t" << FD << "\n";
+
+            maxErrorMomentumU = max(maxErrorMomentumU, mag(adjMomentumU[cI][cmpt] - FDMomentum));
+            maxFDMomentumU = max(maxFDMomentumU, mag(FDMomentum));
+
+            ofsFlowU
+                << cI << "\t" << label(cmpt) << "\t" << adjFluxU[cI][cmpt] << "\t" << FD
+                << "\t" << adjMomentumU[cI][cmpt] << "\t" << FDMomentum
+                << "\t" << momentumTest[cI][cmpt] << "\t" << momentumFoam[cI][cmpt] << "\n";
         }
     }
     ofsFlowU.close();
 
     Info<< "Flux, velocity: largest error = " << 100.0*maxErrorU/maxFDU << " %" << endl;
+    Info<< "Momentum, velocity: largest error = " << 100.0*maxErrorMomentumU/maxFDMomentumU << " %, "
+        << kinks << " values where the limiter switches" << endl;
 
 
     // nuTilda in the flux equation, one cell at a time. It changes nut and then 1/A
@@ -189,16 +251,26 @@ if (termTest)
 
     // Flux in the mass balance and in the flux equation, one face at a time
     std::ofstream ofsFlowPhi("flowTestPhi.dat", std::ofstream::out);
-    ofsFlowPhi << "faceID \t adjointMass \t FDMass \t phi(equation) \t phi(foamRun) \t adjointFlux \t FDFlux\n";
+    ofsFlowPhi << "faceID \t adjointMass \t FDMass \t phi(equation) \t phi(foamRun) \t adjointFlux \t FDFlux"
+        << " \t adjointMomentum \t FDMomentum\n";
     ofsFlowPhi.precision(15);
 
     const surfaceScalarField adjMass(FlowEquations::calcTransposedMassBalance(vp, phi));
     const scalar stepPhi = gMax(mag(phi.primitiveField())());
     scalar maxErrorMass = 0.0, maxFDMass = 0.0;
     const surfaceScalarField adjFluxPhi(FlowEquations::calcTransposedFluxPhi(vPhi, phi, U, p, rAU));
-    scalar maxErrorFlux = 0.0, maxFDFlux = 0.0;
+    const surfaceScalarField adjMomentumPhi(FlowEquations::calcTransposedMomentumPhi(vU, phi, U));
+    scalar maxErrorFlux = 0.0, maxFDFlux = 0.0, maxErrorMomentum = 0.0, maxFDMomentum = 0.0;
 
-    auto testMass = [&](const label faceID, scalar& phiFace, const scalar adj, const scalar eqn, const scalar adjFluxFace)
+    auto testMass = [&]
+    (
+        const label faceID,
+        scalar& phiFace,
+        const scalar adj,
+        const scalar eqn,
+        const scalar adjFluxFace,
+        const scalar adjMomentumFace
+    )
     {
         const scalar initPhi = phiFace;
         phiFace = initPhi + stepPhi;
@@ -206,25 +278,32 @@ if (termTest)
         phiFace = initPhi - stepPhi;
         const scalar back = sum(vp*FlowEquations::calcMassBalance(phi));
 
-        // 1/A is not linear in phi, so the step must be small. It contains only the flux into the cell,
-        // which has a kink at phi = 0. Close to it, stay on the side that upwind uses.
+        // 1/A and upwind have a kink at phi = 0. Close to it, stay on the side that the solver uses
         const scalar h = 1e-6*stepPhi;
-        auto fluxAt = [&](const scalar change)
+        auto derivative = [&](const std::function<scalar()>& sumEqn)
         {
-            phiFace = initPhi + change;
-            return sumFlux();
+            auto at = [&](const scalar change)
+            {
+                phiFace = initPhi + change;
+                return sumEqn();
+            };
+            scalar result;
+            if (mag(initPhi) > h)
+            {
+                result = (at(h) - at(-h))/(2.0*h);
+            }
+            else
+            {
+                const scalar side = initPhi >= 0 ? h : -h;
+                result = (4.0*at(side) - 3.0*at(0.0) - at(2.0*side))/(2.0*side);
+            }
+            phiFace = initPhi;
+            return result;
         };
-        scalar FDFluxFace;
-        if (mag(initPhi) > h)
-        {
-            FDFluxFace = (fluxAt(h) - fluxAt(-h))/(2.0*h);
-        }
-        else
-        {
-            const scalar side = initPhi >= 0 ? h : -h;
-            FDFluxFace = (4.0*fluxAt(side) - 3.0*fluxAt(0.0) - fluxAt(2.0*side))/(2.0*side);
-        }
-        phiFace = initPhi;
+        const scalar FDFluxFace = derivative(sumFlux);
+        const scalar FDMomentumFace = derivative(sumMomentum);
+        maxErrorMomentum = max(maxErrorMomentum, mag(adjMomentumFace - FDMomentumFace));
+        maxFDMomentum = max(maxFDMomentum, mag(FDMomentumFace));
 
         maxErrorFlux = max(maxErrorFlux, mag(adjFluxFace - FDFluxFace));
         maxFDFlux = max(maxFDFlux, mag(FDFluxFace));
@@ -233,12 +312,13 @@ if (termTest)
         maxErrorMass = max(maxErrorMass, mag(adj - FD));
         maxFDMass = max(maxFDMass, mag(FD));
         ofsFlowPhi << faceID << "\t" << adj << "\t" << FD << "\t" << eqn << "\t" << initPhi
-            << "\t" << adjFluxFace << "\t" << FDFluxFace << "\n";
+            << "\t" << adjFluxFace << "\t" << FDFluxFace
+            << "\t" << adjMomentumFace << "\t" << FDMomentumFace << "\n";
     };
 
     forAll(phi, fI)  // Loop over the internal faces
     {
-        testMass(fI, phi[fI], adjMass[fI], phiEqn[fI], adjFluxPhi[fI]);
+        testMass(fI, phi[fI], adjMass[fI], phiEqn[fI], adjFluxPhi[fI], adjMomentumPhi[fI]);
     }
     forAll(phi.boundaryField(), patchI)
     {
@@ -250,7 +330,8 @@ if (termTest)
                 phi.boundaryFieldRef()[patchI][fI],
                 adjMass.boundaryField()[patchI][fI],
                 phiEqn.boundaryField()[patchI][fI],
-                adjFluxPhi.boundaryField()[patchI][fI]
+                adjFluxPhi.boundaryField()[patchI][fI],
+                adjMomentumPhi.boundaryField()[patchI][fI]
             );
         }
     }
@@ -258,6 +339,7 @@ if (termTest)
 
     Info<< "Mass balance, flux: largest error = " << 100.0*maxErrorMass/maxFDMass << " %" << endl;
     Info<< "Flux, flux: largest error = " << 100.0*maxErrorFlux/maxFDFlux << " %" << endl;
+    Info<< "Momentum, flux: largest error = " << 100.0*maxErrorMomentum/maxFDMomentum << " %" << endl;
 
     Info << "\n// * * * * * * * * * *           End flow test           * * * * * * * * * * //\n" << endl;
 

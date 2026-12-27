@@ -1,11 +1,11 @@
 // The equations of the flow, in the form that foamRun solves when it is converged
 //
-//      momentum        R_U   = ... + V*grad(p)                 (the other parts are not here yet)
+//      momentum        R_U   = sum_f (phi*U_f - friction_f) - U*sum_f phi + V*grad(p)
 //      mass balance    R_p   = sum_f phi_f
 //      flux            R_phi = phi - calcFlux(U, p, rAU)
 //
 // and their derivatives, transposed, times the adjoint variables adjU, adjp and adjPhi.
-// Done so far: the flux equation, the mass balance and the pressure in the momentum equation.
+// Done so far: everything but the momentum equation with respect to nuTilda (coupling term).
 //
 // Only correct for: gradSchemes      Gauss linear;
 //                   snGradSchemes, laplacianSchemes      corrected (or orthogonal meshes)
@@ -36,6 +36,31 @@ tmp<vectorField> calcPressureForce
 )
 {
     return fvc::grad(p)().primitiveField()*p.mesh().V();
+}
+
+
+// The momentum equation
+//
+// friction_f = nuEff_f*(|Sf|*snGrad(U) + (Sf & dev2(T(grad(U))))_f)
+tmp<vectorField> calcMomentum
+(
+    const surfaceScalarField& phi,
+    volVectorField& U,
+    const volScalarField& p,
+    const volScalarField& nut,
+    const dimensionedScalar nu
+)
+{
+    const fvMesh& mesh = U.mesh();
+    const surfaceScalarField nuEfff(fvc::interpolate(nu + nut));
+    const fvVectorMatrix UEqn(fvm::div(phi, U) - fvm::laplacian(nuEfff, U));
+
+    return mesh.V()
+       *(
+            (UEqn & U)().primitiveField()
+          - fvc::surfaceIntegrate(nuEfff*fvc::dotInterpolate(mesh.Sf(), dev2(T(fvc::grad(U)))))().primitiveField()
+        )
+      + calcPressureForce(p);
 }
 
 
@@ -85,6 +110,162 @@ tmp<scalarField> calcTransposedPressureForce
 {
     // The volume cancels
     return TransposedGrad::calc(p, adjU);
+}
+
+
+// (dR_U/dphi)^T*adjU: only the transport
+tmp<surfaceScalarField> calcTransposedMomentumPhi
+(
+    const vectorField& adjU,
+    const surfaceScalarField& phi,
+    const volVectorField& U
+)
+{
+    return FlowDerivative::calcTransposedPhi(adjU, phi, U);
+}
+
+
+// (dR_U/dU)^T*adjU
+//
+// Every face gives a part directly to its two cells (result) and a part through the gradient in the
+// cells (B, one tensor per cell). At the end the transposed gradient brings B back to the velocities.
+tmp<vectorField> calcTransposedMomentumU
+(
+    const vectorField& adjU,
+    const surfaceScalarField& phi,
+    const volVectorField& U,
+    const volScalarField& nut,
+    const dimensionedScalar nu
+)
+{
+    const fvMesh& mesh = U.mesh();
+    const labelUList& owner = mesh.owner();
+    const labelUList& neighbour = mesh.neighbour();
+    const surfaceScalarField& weights = mesh.weights();
+    const surfaceVectorField& Sf = mesh.Sf();
+    const surfaceVectorField& corrVecs = mesh.nonOrthCorrectionVectors();
+    const surfaceScalarField nuEfff(fvc::interpolate(nu + nut));
+    const volTensorField gradU(fvc::grad(U));
+
+    // Which scheme is used for div(phi,U)?
+    const word schemeName("div(" + phi.name() + ',' + U.name() + ')');
+    const ITstream& scheme = mesh.schemes().div(schemeName);
+    bool bounded = false, upwind = false, linearUpwind = false, limited = false;
+    forAll(scheme, i)
+    {
+        if (scheme[i].isWord())
+        {
+            const word& name = scheme[i].wordToken();
+            bounded = bounded || name == "bounded";
+            upwind = upwind || name == "upwind";
+            linearUpwind = linearUpwind || name == "linearUpwind" || name == "linearUpwindV";
+            limited = limited || name == "linearUpwindV";
+        }
+    }
+    if (!upwind && !linearUpwind)
+    {
+        FatalErrorInFunction
+            << "The adjoint of the scheme " << schemeName << " is not implemented." << nl
+            << "Use upwind, linearUpwind or linearUpwindV" << abort(FatalError);
+    }
+
+    tmp<vectorField> tResult(new vectorField(mesh.nCells(), Zero));
+    vectorField& result = tResult.ref();
+    tensorField B(mesh.nCells(), Zero);
+
+    forAll(owner, fI)  // Loop over the internal faces
+    {
+        const label P = owner[fI];
+        const label N = neighbour[fI];
+        const scalar w = weights[fI];
+
+        // Transport: phi*U_f, with U_f = value of the cell the air comes from + correction
+        const vector transport = phi[fI]*(adjU[P] - adjU[N]);
+        const label C = phi[fI] >= 0 ? P : N;
+        result[C] += transport;
+
+        if (linearUpwind)
+        {
+            // correction c = dist & grad(U). linearUpwindV: not longer than the linear value m
+            const vector dist = mesh.Cf()[fI] - mesh.C()[C];
+            const vector c = dist & gradU[C];
+            vector adjC = transport;
+
+            if (limited)
+            {
+                const scalar a = phi[fI] >= 0 ? 1.0 - w : -w;
+                const vector m = a*(U[N] - U[P]);
+                const scalar cc = magSqr(c);
+                const scalar cm = c & m;
+
+                if (cc > 0 && cm < 0)
+                {
+                    adjC = Zero;                // the correction is switched off
+                }
+                else if (cc > cm && cc > 0)
+                {
+                    // correction = c*(c & m)/(c & c)
+                    const scalar s = (transport & c)/cc;
+                    adjC = cm/cc*transport + s*(m - 2.0*cm/cc*c);
+                    result[N] += a*s*c;
+                    result[P] -= a*s*c;
+                }
+            }
+            B[C] += dist*adjC;
+        }
+
+        // Friction: nuEff*|Sf|*(delta*(U_N - U_P) + k & grad(U)) + nuEff*Sf & dev2(T(grad(U)))
+        const vector friction = nuEfff[fI]*(adjU[P] - adjU[N]);
+        const vector direct = mesh.magSf()[fI]*mesh.nonOrthDeltaCoeffs()[fI]*friction;
+        result[P] += direct;
+        result[N] -= direct;
+
+        const tensor throughGrad
+        (
+            mesh.magSf()[fI]*corrVecs[fI]*friction
+          + friction*Sf[fI]
+          - 2.0/3.0*(friction & Sf[fI])*I
+        );
+        B[P] -= w*throughGrad;
+        B[N] -= (1.0 - w)*throughGrad;
+    }
+
+    forAll(U.boundaryField(), patchI)
+    {
+        const labelUList& faceCells = mesh.boundary()[patchI].faceCells();
+        const vectorField coeffsValue(U.boundaryField()[patchI].valueInternalCoeffs(weights.boundaryField()[patchI]));
+        const vectorField coeffsGrad(U.boundaryField()[patchI].gradientInternalCoeffs());
+
+        forAll(faceCells, fI)
+        {
+            const label P = faceCells[fI];
+            const vector& S = Sf.boundaryField()[patchI][fI];
+            const scalar magS = mesh.magSf().boundaryField()[patchI][fI];
+            const vector n = S/magS;
+
+            result[P] += phi.boundaryField()[patchI][fI]*cmptMultiply(coeffsValue[fI], adjU[P]);
+
+            const vector friction = nuEfff.boundaryField()[patchI][fI]*adjU[P];
+            const tensor throughGrad(friction*S - 2.0/3.0*(friction & S)*I);
+
+            // At the boundary, OpenFOAM replaces the normal part of grad(U) by snGrad(U)
+            B[P] -= throughGrad - n*(n & throughGrad);
+            result[P] -= cmptMultiply(coeffsGrad[fI], magS*friction + (n & throughGrad));
+        }
+    }
+
+    // bounded: - U*sum_f phi
+    if (bounded)
+    {
+        result -= calcMassBalance(phi)*adjU;
+    }
+
+    forAll(B, cI)
+    {
+        B[cI] /= mesh.V()[cI];
+    }
+
+    return tResult + TransposedGrad::calc(U, B);
 }
 
 

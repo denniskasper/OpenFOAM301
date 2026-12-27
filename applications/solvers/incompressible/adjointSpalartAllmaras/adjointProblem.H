@@ -166,7 +166,7 @@ while (adjIter < maxItr && adjResidual > eps)
 adjSourceU.primitiveFieldRef() =
     - FlowDerivative::calcTransposedU(2, adjnuTilda, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3)
     - FlowDerivative::calcTransposedU(5, adjnuTilda, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3);
-adjSourcePhi = - FlowDerivative::calcTransposedPhi(adjnuTilda, phi, nuTilda);
+adjSourcePhi = - FlowDerivative::calcTransposedPhi(adjnuTilda.primitiveField(), phi, nuTilda);
 
 // Write to disk
 runTime.write();

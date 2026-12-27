@@ -91,18 +91,12 @@ tmp<vectorField> calcTransposedU
     const dimensionedScalar cw3
 )
 {
-    const fvMesh& mesh = U.mesh();
-    const labelUList& owner = mesh.owner();
-    const labelUList& neighbour = mesh.neighbour();
-    const surfaceScalarField& weights = mesh.weights();
-    const surfaceVectorField& Sf = mesh.Sf();
-
     const volScalarField DTdOmega(calcDTdOmega(term, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3));
     const volTensorField W(skew(fvc::grad(U)));
 
     // Omega: from adjnuTilda to one tensor B per cell, dOmega = sqrt(2)*W/|W| && grad(dU)
     // The volume of the cell cancels: the term is multiplied with it, the gradient is divided by it
-    tensorField B(mesh.nCells(), Zero);
+    tensorField B(U.size(), Zero);
     forAll(B, cI)
     {
         const scalar magW = mag(W[cI]);
@@ -113,65 +107,40 @@ tmp<vectorField> calcTransposedU
     }
 
     // Gradient and values at the faces: from the tensors B back to the cells
-    tmp<vectorField> tResult(new vectorField(mesh.nCells(), Zero));
-    vectorField& result = tResult.ref();
-    forAll(owner, fI)  // Loop over the internal faces
-    {
-        const label P = owner[fI];
-        const label N = neighbour[fI];
-
-        const vector s = Sf[fI] & (B[P] - B[N]);
-
-        result[P] += weights[fI]*s;
-        result[N] += (1.0 - weights[fI])*s;
-    }
-
-    // Boundary faces: only where the boundary value of U depends on the cell (e.g. zeroGradient)
-    forAll(U.boundaryField(), patchI)
-    {
-        const labelUList& faceCells = mesh.boundary()[patchI].faceCells();
-        const vectorField coeffs(U.boundaryField()[patchI].valueInternalCoeffs(weights.boundaryField()[patchI]));
-
-        forAll(faceCells, fI)
-        {
-            const label P = faceCells[fI];
-            result[P] += cmptMultiply(coeffs[fI], Sf.boundaryField()[patchI][fI] & B[P]);
-        }
-    }
-
-    return tResult;
+    return TransposedGrad::calc(U, B);
 }
 
 
-// (dT1/dphi)^T*adjnuTilda
+// (dT1/dphi)^T*adjnuTilda, and the same for the velocity in the momentum equation
 //
 // The flux through a face takes nuTilda_f out of the owner P and brings it to the neighbour N.
 // With a bounded scheme nuTilda*div(phi) is subtracted:
 //
 //      dT1_P/dphi = nuTilda_f - nuTilda_P      dT1_N/dphi = -(nuTilda_f - nuTilda_N)
+template<class Type>
 tmp<surfaceScalarField> calcTransposedPhi
 (
-    const volScalarField& adjnuTilda,
+    const Field<Type>& adj,
     const surfaceScalarField& phi,
-    const volScalarField& nuTilda
+    const VolField<Type>& x         // nuTilda or U
 )
 {
-    const fvMesh& mesh = nuTilda.mesh();
+    const fvMesh& mesh = x.mesh();
     const labelUList& owner = mesh.owner();
     const labelUList& neighbour = mesh.neighbour();
 
-    // The same scheme as in T1
-    const tmp<fv::convectionScheme<scalar>> scheme
+    // The same scheme as in the equation
+    const tmp<fv::convectionScheme<Type>> scheme
     (
-        fv::convectionScheme<scalar>::New
+        fv::convectionScheme<Type>::New
         (
             mesh,
             phi,
-            mesh.schemes().div("div(" + phi.name() + ',' + nuTilda.name() + ')')
+            mesh.schemes().div("div(" + phi.name() + ',' + x.name() + ')')
         )
     );
-    const surfaceScalarField nuTildaf(scheme().interpolate(phi, nuTilda));
-    const scalar bounded = isA<fv::boundedConvectionScheme<scalar>>(scheme()) ? 1.0 : 0.0;
+    const SurfaceField<Type> xf(scheme().interpolate(phi, x));
+    const scalar bounded = isA<fv::boundedConvectionScheme<Type>>(scheme()) ? 1.0 : 0.0;
 
     tmp<surfaceScalarField> tResult
     (
@@ -184,8 +153,8 @@ tmp<surfaceScalarField> calcTransposedPhi
         const label P = owner[fI];
         const label N = neighbour[fI];
 
-        result[fI] = adjnuTilda[P]*(nuTildaf[fI] - bounded*nuTilda[P])
-                   - adjnuTilda[N]*(nuTildaf[fI] - bounded*nuTilda[N]);
+        result[fI] = dot(adj[P], xf[fI] - bounded*x[P])
+                   - dot(adj[N], xf[fI] - bounded*x[N]);
     }
     forAll(result.boundaryField(), patchI)  // The boundary faces only have an owner
     {
@@ -195,7 +164,7 @@ tmp<surfaceScalarField> calcTransposedPhi
         {
             const label P = faceCells[fI];
             result.boundaryFieldRef()[patchI][fI] =
-                adjnuTilda[P]*(nuTildaf.boundaryField()[patchI][fI] - bounded*nuTilda[P]);
+                dot(adj[P], xf.boundaryField()[patchI][fI] - bounded*x[P]);
         }
     }
 

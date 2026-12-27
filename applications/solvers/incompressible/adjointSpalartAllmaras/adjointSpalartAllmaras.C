@@ -35,6 +35,7 @@ using namespace Foam;
 
 // Include  C++ directive
 #include <fstream>
+#include <functional>
 
 // Include User directive
 #include "spalartAllmaras.H"
