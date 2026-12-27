@@ -19,7 +19,14 @@ simulationType RAS;
 
 RAS
 {
+    // turbulent everywhere, or laminar at the front of the wing
     model           SpalartAllmaras;
+    //model           SpalartAllmarasBCM;
+
+    // only for SpalartAllmarasBCM
+    libs            ("libSpalartAllmarasBCM.so");
+    transition      fixed;      // off or fixed
+    xTransition     0.05;       // fixed: laminar in front of this x, in m
 
     turbulence      on;
 

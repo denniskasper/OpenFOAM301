@@ -1,11 +1,12 @@
 // The five terms of the Spalart-Allmaras equation T1 + T2 + T3 + T4 + T5 = 0, each one by itself
 //
 //      T1  transport       div(phi, nuTilda)
-//      T2  production      -cb1*Stilda*nuTilda
+//      T2  production      -cb1Gamma*Stilda*nuTilda
 //      T3  diffusion       -laplacian(nuEff, nuTilda)
 //      T4  gradient        -cb2/sigma*|grad(nuTilda)|^2
 //      T5  destruction     cw1*fw*sqr(nuTilda/d)
 //
+// cb1Gamma = cb1*gamma, and gamma is 0 where the flow is laminar, see createConstants.H.
 // This is the form of OpenFOAM. The adjoint problem, the sensitivity analysis and termTest.H all use
 // these two functions.
 
@@ -23,7 +24,7 @@ tmp<volScalarField> value
     const dimensionedScalar nu,
     const dimensionedScalar sigma,
     const dimensionedScalar kappa,
-    const dimensionedScalar cb1,
+    const volScalarField& cb1Gamma,
     const dimensionedScalar cb2,
     const dimensionedScalar cs,
     const dimensionedScalar cv1,
@@ -52,7 +53,7 @@ tmp<volScalarField> value
 
     if (term == 2)
     {
-        return - cb1*Stilda*nuTilda;
+        return - cb1Gamma*Stilda*nuTilda;
     }
     return cw1*SpalartAllmaras::fw(Stilda, nuTilda, d, kappa, cw2, cw3)*sqr(nuTilda/d);
 }
@@ -71,7 +72,7 @@ tmp<fvScalarMatrix> derivative
     const dimensionedScalar nu,
     const dimensionedScalar sigma,
     const dimensionedScalar kappa,
-    const dimensionedScalar cb1,
+    const volScalarField& cb1Gamma,
     const dimensionedScalar cb2,
     const dimensionedScalar cs,
     const dimensionedScalar cv1,
@@ -86,7 +87,7 @@ tmp<fvScalarMatrix> derivative
     }
     else if (term == 2)
     {
-        return - fvm::Sp(SpalartAllmaras::calcDT2dNuTilda(d, nuTilda, U, nu, kappa, cb1, cv1, cs), adjnuTilda);
+        return - fvm::Sp(SpalartAllmaras::calcDT2dNuTilda(d, nuTilda, U, nu, kappa, cb1Gamma, cv1, cs), adjnuTilda);
     }
     else if (term == 3)
     {

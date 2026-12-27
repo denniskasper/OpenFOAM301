@@ -23,7 +23,7 @@ tmp<volScalarField> calcDTdOmega
     const volScalarField& d,
     const dimensionedScalar nu,
     const dimensionedScalar kappa,
-    const dimensionedScalar cb1,
+    const volScalarField& cb1Gamma,
     const dimensionedScalar cs,
     const dimensionedScalar cv1,
     const dimensionedScalar cw1,
@@ -41,7 +41,7 @@ tmp<volScalarField> calcDTdOmega
 
     if (term == 2)
     {
-        return - cb1*nuTilda*pStildapOmega;
+        return - cb1Gamma*nuTilda*pStildapOmega;
     }
 
     // T5: Omega -> Stilda -> r -> g -> fw
@@ -80,7 +80,7 @@ tmp<tensorField> calcDTdGradU
     const volScalarField& d,
     const dimensionedScalar nu,
     const dimensionedScalar kappa,
-    const dimensionedScalar cb1,
+    const volScalarField& cb1Gamma,
     const dimensionedScalar cs,
     const dimensionedScalar cv1,
     const dimensionedScalar cw1,
@@ -88,7 +88,7 @@ tmp<tensorField> calcDTdGradU
     const dimensionedScalar cw3
 )
 {
-    const volScalarField DTdOmega(calcDTdOmega(term, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3));
+    const volScalarField DTdOmega(calcDTdOmega(term, nuTilda, U, d, nu, kappa, cb1Gamma, cs, cv1, cw1, cw2, cw3));
     const volTensorField W(skew(fvc::grad(U)));
 
     tmp<tensorField> tResult(new tensorField(U.size(), Zero));
@@ -119,7 +119,7 @@ tmp<vectorField> calcTransposedU
     const volScalarField& d,
     const dimensionedScalar nu,
     const dimensionedScalar kappa,
-    const dimensionedScalar cb1,
+    const volScalarField& cb1Gamma,
     const dimensionedScalar cs,
     const dimensionedScalar cv1,
     const dimensionedScalar cw1,
@@ -130,7 +130,7 @@ tmp<vectorField> calcTransposedU
     // The volume of the cell cancels: the term is multiplied with it, the gradient is divided by it
     const tensorField B
     (
-        adjnuTilda.primitiveField()*calcDTdGradU(term, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3)
+        adjnuTilda.primitiveField()*calcDTdGradU(term, nuTilda, U, d, nu, kappa, cb1Gamma, cs, cv1, cw1, cw2, cw3)
     );
 
     // Gradient and values at the faces: from the tensors B back to the cells

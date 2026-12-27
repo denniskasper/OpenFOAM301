@@ -1,8 +1,8 @@
 // Compute adjoint matrix, the sum of the derivatives of T1 to T5 (see terms.H)
-fvScalarMatrix adjnuTildaEqn(Terms::derivative(1, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3));
+fvScalarMatrix adjnuTildaEqn(Terms::derivative(1, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
 for (label term = 2; term <= 5; term++)
 {
-    adjnuTildaEqn += Terms::derivative(term, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3);
+    adjnuTildaEqn += Terms::derivative(term, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3);
 }
 
 // Get the off-diagonal terms
@@ -150,8 +150,8 @@ while (adjIter < maxItr && adjResidual > eps)
 
 // Right-hand sides for the adjoint equation of the flow, not used yet
 adjSourceU.primitiveFieldRef() =
-    - FlowDerivative::calcTransposedU(2, adjnuTilda, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3)
-    - FlowDerivative::calcTransposedU(5, adjnuTilda, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3);
+    - FlowDerivative::calcTransposedU(2, adjnuTilda, nuTilda, U, d, nu, kappa, cb1Gamma, cs, cv1, cw1, cw2, cw3)
+    - FlowDerivative::calcTransposedU(5, adjnuTilda, nuTilda, U, d, nu, kappa, cb1Gamma, cs, cv1, cw1, cw2, cw3);
 adjSourcePhi = - FlowDerivative::calcTransposedPhi(adjnuTilda.primitiveField(), phi, nuTilda);
 
 // Write to disk

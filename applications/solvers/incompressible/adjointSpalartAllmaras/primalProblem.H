@@ -20,8 +20,8 @@ while (iter < maxItr && maxResidual > eps)
         fvm::div(phi, nuTilda)
                     
         // T2
-        - fvm::SuSp(cb1*Stilda, nuTilda)
-//             - cb1*Stilda*nuTilda
+        - fvm::SuSp(cb1Gamma*Stilda, nuTilda)
+//             - cb1Gamma*Stilda*nuTilda
         // T3
         - fvm::laplacian(SpalartAllmaras::nuTildaEff(nuTilda, sigma, nu), nuTilda)
         

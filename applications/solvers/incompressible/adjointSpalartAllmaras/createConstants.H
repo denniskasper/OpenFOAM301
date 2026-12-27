@@ -69,3 +69,14 @@ dimensionedScalar cw3
     dimless,
     2.0
 );
+
+// The production T2 has the factor cb1*gamma. The turbulence model SpalartAllmarasBCM has the field gamma:
+// 0 = laminar, 1 = turbulent. With the model SpalartAllmaras of OpenFOAM gamma is 1 everywhere.
+// gamma belongs to the cells and does not change with the flow or with the shape.
+const volScalarField cb1Gamma
+(
+    "cb1Gamma",
+    mesh.foundObject<volScalarField>("gamma")
+  ? cb1*mesh.lookupObject<volScalarField>("gamma")
+  : cb1*volScalarField::New("one", mesh, dimensionedScalar(dimless, 1))
+);

@@ -10,13 +10,14 @@ Since the thesis, `adjointSpalartAllmaras` got these new parts:
 - Lift and drag as objective function
 - Heights of smooth bumps as shape parameters
 - Optimization of a 2D wing, see [Wing](#wing)
+- The turbulence model `SpalartAllmarasBCM`, laminar at the front of the wing, see [Laminar front](#laminar-front)
 - An automatic test that compares the sensitivities with new simulations, see [Test](#test)
 
 ## Build Instructions
 
 Clone this repository and open the root location in a terminal.
 
-The following command will build a local Docker image called `openfoam/openfoam14`, with OpenFOAM, ParaView and the two solvers `adjointLaplace` and `adjointSpalartAllmaras`
+The following command will build a local Docker image called `openfoam/openfoam14`, with OpenFOAM, ParaView, the turbulence model `SpalartAllmarasBCM` and the two solvers `adjointLaplace` and `adjointSpalartAllmaras`
 
 ```bash
 docker build -t openfoam/openfoam14 .
@@ -250,6 +251,26 @@ It searches the shape with the least drag that has 3 % more lift and the same ar
 
 For comparison: the old wing gets the same lift if it is turned by 0.15 degrees, but with 0.64 % more drag. Without more drag, the best shape has only about 0.8 % more lift.
 
+#### Laminar front
+
+With the model `SpalartAllmaras` the flow is turbulent everywhere. On a real wing it is laminar at the front. The model `SpalartAllmarasBCM` can do this for a place that you choose, like the rough strips on a wing in a wind tunnel. It is the model of OpenFOAM 14 with a factor `gamma` in front of the production term T2: 0 in the laminar cells, 1 in the others. The code is in `applications/momentumTransportModels/SpalartAllmarasBCM`. Choose it in `constant/momentumTransport`
+
+```bash
+model           SpalartAllmarasBCM;
+transition      fixed;      // off or fixed
+xTransition     0.05;       // fixed: laminar in front of this x, in m
+```
+
+Nothing else changes: `foamRun`, `adjointSpalartAllmaras` and `optimize.py` work as before. With `transition off` the result is the same as with `SpalartAllmaras`. The place stays where it is when the shape changes. On a smooth wing it would move, this is not in the model yet. The best shape with 3 % more lift is
+
+| laminar up to | lift coefficient, old wing | drag coefficient, old wing | drag of the best shape | the same, new fine mesh |
+|---|---|---|---|---|
+| turbulent everywhere | 0.551 | 0.0117 | +0.36 % | +0.28 % |
+| 5 % | 0.553 | 0.0114 | +0.33 % | +0.21 % |
+| 30 % | 0.568 | 0.0090 | +0.18 % | -0.16 % |
+
+The first four columns are from the coarse mesh. For 30 % the two meshes do not agree if the drag rises or falls, the change is smaller than the error of the coarse mesh.
+
 ## Test
 
 After a change in the code, run from the root of this repository
@@ -258,7 +279,7 @@ After a change in the code, run from the root of this repository
 ./openfoam14-ubuntu run/Alltest
 ```
 
-It builds both solvers from the source code, runs the four unit cubes, the two small channels and the wing and compares the adjoint sensitivities with the finite differences. It also runs three steps of `optimize.py`. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. It takes about two minutes and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
+It builds the turbulence model and both solvers from the source code, runs the four unit cubes, the two small channels and the wing and compares the adjoint sensitivities with the finite differences. It also runs three steps of `optimize.py`. The turbulent cube, the skewed cube and the small channels run with an objective function that uses all cells, for all points of all patches. The turbulent cube and the wing also run with a laminar front. It takes about three minutes and works on a copy, so your own results stay as they are. The last line is `TEST PASSED` or `TEST FAILED`.
 
 One of the tests checks the adjoint equation itself. It changes `nuTilda` in one cell at a time, so it shows in which cell the adjoint matrix is wrong. To look at it, set in `constant/optimizationProperties`
 

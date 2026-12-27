@@ -42,5 +42,6 @@ SHELL ["/bin/bash", "-c"]
 
 RUN : \
   && . /opt/openfoam14/etc/bashrc \
+  && wmake libso /home/foam/applications/momentumTransportModels/SpalartAllmarasBCM \
   && wmake /home/foam/applications/solvers/incompressible/adjointLaplace \
   && wmake /home/foam/applications/solvers/incompressible/adjointSpalartAllmaras

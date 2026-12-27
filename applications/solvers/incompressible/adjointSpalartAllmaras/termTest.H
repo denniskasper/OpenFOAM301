@@ -40,14 +40,14 @@ if (termTest)
     {
         auto calcTerm = [&]()
         {
-            const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3));
+            const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
             return scalarField(T.primitiveField()*mesh.V());
         };
 
         termValue[term] = calcTerm();
 
         // Transposed matrix times v: lower and upper change their places
-        fvScalarMatrix A(Terms::derivative(term, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3));
+        fvScalarMatrix A(Terms::derivative(term, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
         termAdj[term] = A.D()*v;
         if (A.hasUpper() || A.hasLower())
         {
@@ -114,7 +114,7 @@ if (termTest)
     // Sum of v*T, multiplied with the volume
     auto sumTerm = [&](const label term)
     {
-        const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1, cb2, cs, cv1, cw1, cw2, cw3));
+        const volScalarField T(Terms::value(term, phi, nuTilda, U, d, nu, sigma, kappa, cb1Gamma, cb2, cs, cv1, cw1, cw2, cw3));
         return sum(v*T.primitiveField()*mesh.V());
     };
 
@@ -123,7 +123,7 @@ if (termTest)
 
     forAll(termsU, i)
     {
-        termAdjU[i] = FlowDerivative::calcTransposedU(termsU[i], adjnuTilda, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3);
+        termAdjU[i] = FlowDerivative::calcTransposedU(termsU[i], adjnuTilda, nuTilda, U, d, nu, kappa, cb1Gamma, cs, cv1, cw1, cw2, cw3);
         termFDU[i] = vectorField(mesh.nCells(), Zero);
 
         forAll(initU, cI)  // Loop over all cells

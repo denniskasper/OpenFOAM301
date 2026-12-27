@@ -82,7 +82,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
                 mesh.setPoints(pertMeshPoints);  // assign new position to mesh
                 
                 // compute nuTilda
-                scalar nuTildaForw = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, phi, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, optimizationPatchIDs);
+                scalar nuTildaForw = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, phi, p, dStar, nut, nuTilda, rho, cb1Gamma, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, optimizationPatchIDs);
                 
                 // Backward perturbation
 
@@ -102,7 +102,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
                 mesh.setPoints(pertMeshPoints);  // assign new position to mesh
 
                 // Compute nuTilda
-                scalar nuTildaBack = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, phi, p, dStar, nut, nuTilda, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, optimizationPatchIDs);
+                scalar nuTildaBack = SensitivityAnalysis::calcnuTildaFD(mesh, runTime, U, phi, p, dStar, nut, nuTilda, rho, cb1Gamma, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, maxItr, eps, relaxFac, caseExample, vectorForce, optimizationPatchIDs);
 
                 // calculate sensitivity
                 scalar fdSens = (nuTildaForw - nuTildaBack)/(2.0*FDStep);

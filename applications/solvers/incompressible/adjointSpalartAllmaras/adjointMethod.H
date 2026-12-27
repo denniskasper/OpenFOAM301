@@ -82,7 +82,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
                 mesh.setPoints(pertMeshPoints);
 
                 // calculate adjoint dot residual
-                scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDs);
+                scalar lambdaDotResForw = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1Gamma, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDs);
                 if (fullAdjoint)
                 {
                     lambdaDotResForw += FullAdjoint::calcAdjointDotFlow(adjU, adjp, adjPhi, phi, U, p, nut, nu);
@@ -107,7 +107,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
                 mesh.setPoints(pertMeshPoints);
 
                 // Calculate adjoint dot residual
-                scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDs);
+                scalar lambdaDotResBack = SensitivityAnalysis::calcAdjointDotResidual(mesh, runTime, nuTilda, nut, adjnuTilda, U, phi, p, dStar, rho, cb1Gamma, cb2, kappa, sigma, cs, nu, cw1, cw2, cw3, cv1, objectiveFunction, vectorForce, optimizationPatchIDs);
                 if (fullAdjoint)
                 {
                     lambdaDotResBack += FullAdjoint::calcAdjointDotFlow(adjU, adjp, adjPhi, phi, U, p, nut, nu);
