@@ -50,33 +50,7 @@ tmp<scalarField> calcTransposed
     }
 
     // Gradient: from the vectors q back to the cells
-    tmp<scalarField> tResult(new scalarField(mesh.nCells(), 0.0));
-    scalarField& result = tResult.ref();
-    forAll(owner, fI)
-    {
-        const label P = owner[fI];
-        const label N = neighbour[fI];
-
-        const scalar s = Sf[fI] & (q[P] - q[N]);
-
-        result[P] += weights[fI]*s;
-        result[N] += (1.0 - weights[fI])*s;
-    }
-
-    // Boundary faces: only where the boundary value of nuTilda depends on the cell (e.g. zeroGradient)
-    forAll(nuTilda.boundaryField(), patchI)
-    {
-        const labelUList& faceCells = mesh.boundary()[patchI].faceCells();
-        const scalarField coeffs(nuTilda.boundaryField()[patchI].valueInternalCoeffs(weights.boundaryField()[patchI]));
-
-        forAll(faceCells, fI)
-        {
-            const label P = faceCells[fI];
-            result[P] += coeffs[fI]*(Sf.boundaryField()[patchI][fI] & q[P]);
-        }
-    }
-
-    return tResult;
+    return TransposedGrad::calc(nuTilda, q);
 }
 
 } // End namespace NonOrthogonalPart

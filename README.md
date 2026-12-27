@@ -176,7 +176,9 @@ The solver then writes `cellTest.dat` and the field `cellTestError` for ParaView
 
 Another test checks the derivative of every single term T1 to T5 of the turbulence equation, so two mistakes cannot hide each other. Set `termTest yes;`. The solver then prints the largest error of each term and writes `termTest.dat`. The terms are in `terms.H`.
 
-The same test checks the derivatives with respect to the velocity (only in T2 and T5) and the flux (only in T1), in `termTestU.dat` and `termTestPhi.dat`. They are in `flowDerivative.H`. The solver writes them as the fields `adjSourceU` and `adjSourcePhi`. These are the right-hand sides for the adjoint equation of the flow, which is the next step and not part of the solver yet.
+The same test checks the derivatives with respect to the velocity (only in T2 and T5) and the flux (only in T1), in `termTestU.dat` and `termTestPhi.dat`. They are in `flowDerivative.H`. The solver writes them as the fields `adjSourceU` and `adjSourcePhi`. These are the right-hand sides for the adjoint equation of the flow, which is not complete yet.
+
+The equations of the flow are in `flowEquations.H`. So far it contains the mass balance and everything that depends on the pressure. `termTest` also checks them and writes `flowTestP.dat` and `flowTestPhi.dat`: the derivatives, the coefficient 1/A against the matrix of OpenFOAM, and the flux against `phi` of `foamRun`.
 
 ## Reference
 

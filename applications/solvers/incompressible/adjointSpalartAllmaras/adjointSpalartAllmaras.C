@@ -20,6 +20,8 @@ Author
 #include "fvc.H"
 #include "linear.H"
 #include "boundedConvectionScheme.H"
+#include "constrainHbyA.H"
+#include "extrapolatedCalculatedFvPatchFields.H"
 using namespace Foam;
 #include "pointMesh.H"
 #include "pointFields.H"
@@ -37,8 +39,10 @@ using namespace Foam;
 // Include User directive
 #include "spalartAllmaras.H"
 #include "terms.H"
+#include "transposedGrad.H"
 #include "nonOrthogonalPart.H"
 #include "flowDerivative.H"
+#include "flowEquations.H"
 #include "navierStokes.H"
 #include "sensitivityAnalysis.H"
 #include "bumps.H"
@@ -80,6 +84,8 @@ int main(int argc, char *argv[])
     Info << "// * * * * * * * * * *       Sensitivity analysis        * * * * * * * * * * //\n" << endl;
     
     #include "termTest.H"
+
+    #include "flowTest.H"
 
     #include "cellTest.H"
 
