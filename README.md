@@ -4,9 +4,17 @@ Masterthesis in [Computational Mechanics](https://www.ed.tum.de/en/ed/studies/de
 
 The thesis code was written for [OpenFoam-3.0.1](https://openfoam.org/version/3-0-1/). It is kept under the git tag `thesis-2016`. The current version runs with [OpenFOAM 14](https://openfoam.org/version/14/) on Ubuntu 24.04. For convenience a docker image and startup script is provided.
 
+Since the thesis, `adjointSpalartAllmaras` got these new parts:
+
+- The adjoint of the flow. Velocity, pressure, flux and turbulence are solved together (`fullAdjoint yes;`). In the thesis, the flow was held
+- Lift and drag as objective function
+- Heights of smooth bumps as shape parameters
+- Optimization of a 2D wing, see [Wing](#wing)
+- An automatic test that compares the sensitivities with new simulations, see [Test](#test)
+
 ## Build Instructions
 
-Clone this repository an open the root location in a terminal.
+Clone this repository and open the root location in a terminal.
 
 The following command will build a local Docker image called `openfoam/openfoam14`, with OpenFOAM, ParaView and the two solvers `adjointLaplace` and `adjointSpalartAllmaras`
 
@@ -16,7 +24,7 @@ docker build -t openfoam/openfoam14 .
 
 ## Getting Started
 
-Once build, start the container via the startup script
+Once built, start the container via the startup script
 
 ```bash
 ./openfoam14-ubuntu
@@ -67,9 +75,11 @@ Using: OpenFOAM-14 (see https://openfoam.org)
 Build: 14-a4867fc914c1
 ```
 
-If you change the code, build it again with the same `docker build` command as above.
+If you change the code or get a new version with `git pull`, build it again with the same `docker build` command as above. Otherwise the container still uses the old solver.
 
 ## Usage
+
+### Cases
 
 Follow [thesis](./thesis/thesis_dennis_kasper.pdf) chapter six (p. 25) for the unit cube example. In OpenFOAM 14, `foamRun` replaces `simpleFoam`.
 
@@ -91,42 +101,7 @@ For the full change, set `fullAdjoint yes;` and `finiteDifference none;`. The so
 | 1 | -0.0027528 | -0.0229294 | -0.0229294 |
 | 2 | -0.0115056 | 0.0031952 | 0.0031952 |
 
-The case `wing2D` is the wing NACA 2412 in the wind, 1 m long, 20 m/s, 3 degrees, Reynolds number 2 million. The mesh is a ring around the wing, the outer circle has a radius of 100 m. A Python script creates it instead of `blockMesh`. Inside the container, go to `run/wing2D` and start
-
-```bash
-python3 system/makeMesh.py
-foamRun
-```
-
-The flow converges in 440 iterations (3 seconds). The lift coefficient is 0.550 and the drag coefficient 0.0118, in `postProcessing/forceCoeffs`. `python3 system/makeMesh.py fine` creates a finer mesh (37840 instead of 8400 cells), with 0.550 and 0.0109. Then
-
-```bash
-cp 440/nuTilda 440/adjnuTilda
-adjointSpalartAllmaras
-```
-
-solves all adjoint equations together, in about 160 steps and 4 seconds. The objective function is the lift, `objectiveFunction force;` with the direction `vector` across the wind. For the drag, use the other `vector` in `constant/optimizationProperties`. The force is divided by the density, the lift is 109.9 and the drag 2.36. The shape parameters are the heights of ten bumps, five on each side. The change of the force for some of them, for 1 m of height, is
-
-| bump | lift, adjoint | lift, new simulations with `foamRun` | drag, adjoint | drag, new simulations |
-|---|---|---|---|---|
-| 0 | 148.382 | 148.382 | 2.24517 | 2.24510 |
-| 1 | 179.194 | 179.194 | 2.21573 | 2.21572 |
-| 4 | 614.139 | 614.139 | 4.43383 | 4.43388 |
-| 9 | -944.048 | -944.047 | -1.42104 | -1.42112 |
-
-To optimize the shape, start in the container, after `makeMesh.py`
-
-```bash
-python3 system/optimize.py
-```
-
-It searches the shape with the least drag that has 3 % more lift and the same area of the cross-section. Every step is one flow solution and one adjoint solution for lift and for drag. It takes 7 steps and a bit more than one minute. The results are in the folder `optimization`: the heights of the bumps, the lift, area and drag of every step, and one case per step. To check the shape on a new mesh, `python3 system/makeMesh.py fine optimization/heights.dat` creates a mesh around the changed wing. The change of the forces is
-
-| | lift | area | drag |
-|---|---|---|---|
-| `optimize.py`, the mesh moves along | +3.00 % | 0 | +0.40 % |
-| new coarse mesh | +2.99 % | 0 | +0.46 % |
-| new fine mesh | +2.99 % | 0 | +0.32 % |
+### Unit cube
 
 Start the container and go to the case
 
@@ -199,6 +174,81 @@ paraFoam -builtin
 ```
 
 Click `Apply`, go to the last time step and choose a field, e.g. `nuTilda`, `adjnuTilda` or `adjSensField`.
+
+### Wing
+
+The case `wing2D` is the wing NACA 2412 in the wind, 1 m long, 20 m/s, 3 degrees, Reynolds number 2 million. The mesh is a ring around the wing, the outer circle has a radius of 100 m. A Python script creates it instead of `blockMesh`. Start the container and go to the case
+
+```bash
+./openfoam14-ubuntu
+cd run/wing2D
+```
+
+Create the mesh and solve the flow
+
+```bash
+python3 system/makeMesh.py
+foamRun
+```
+
+The flow converges in 440 iterations (3 seconds). The lift coefficient is 0.550 and the drag coefficient 0.0118, in `postProcessing/forceCoeffs`. `python3 system/makeMesh.py fine` creates a finer mesh (37840 instead of 8400 cells), with 0.550 and 0.0109. Then
+
+```bash
+cp 440/nuTilda 440/adjnuTilda
+adjointSpalartAllmaras
+```
+
+solves all adjoint equations together, in about 160 steps and 4 seconds. The objective function is the lift, `objectiveFunction force;` with the direction `vector` across the wind. For the drag, use the other `vector` in `constant/optimizationProperties`. The force is divided by the density, the lift is 109.9 and the drag 2.36. The shape parameters are the heights of ten bumps, five on each side. The change of the force for some of them, for 1 m of height, is
+
+| bump | lift, adjoint | lift, new simulations with `foamRun` | drag, adjoint | drag, new simulations |
+|---|---|---|---|---|
+| 0 | 148.382 | 148.382 | 2.24517 | 2.24510 |
+| 1 | 179.194 | 179.194 | 2.21573 | 2.21572 |
+| 4 | 614.139 | 614.139 | 4.43383 | 4.43388 |
+| 9 | -944.048 | -944.047 | -1.42104 | -1.42112 |
+
+#### Look at the adjoint solution
+
+```bash
+paraFoam -builtin
+```
+
+1. Click `Apply` and go to the last time step (441). The flow is at 440, the adjoint solution at 441
+2. Choose the field `adjU` and the component `X`
+3. The mesh is 200 m wide and the wing only 1 m. Zoom to the wing in the middle with `Zoom to Box`
+4. A few cells at the trailing edge have very large values, so first all looks grey. Click `Rescale to Custom Data Range` and take the range of the table
+
+| field | belongs to | range for the lift |
+|---|---|---|
+| `adjU`, `X` or `Y` | momentum equation | -5 to 5 |
+| `adjp` | mass balance | -50 to 50 |
+| `adjnuTilda` | turbulence equation | -2000 to 2000 |
+
+`adjU` shows where a small push on the air changes the lift. Where the component `X` is negative (blue), a push to the right gives more lift, for example above the wing. Where it is positive (red), it gives less. The fields `bump0`, `bump1`, ... show how the mesh moves with each bump.
+
+After an optimization, the last step is in its own folder
+
+```bash
+paraFoam -builtin -case optimization/step7/lift
+```
+
+#### Optimize the shape
+
+Start in the container, after `makeMesh.py`
+
+```bash
+python3 system/optimize.py
+```
+
+It searches the shape with the least drag that has 3 % more lift and the same area of the cross-section. Every step is one flow solution and one adjoint solution for lift and for drag. It takes 7 steps and a bit more than one minute. The results are in the folder `optimization`: the heights of the bumps, the lift, area and drag of every step, and one case per step. To check the shape on a new mesh, `python3 system/makeMesh.py fine optimization/heights.dat` creates a mesh around the changed wing. The change of the forces is
+
+| | lift | area | drag |
+|---|---|---|---|
+| `optimize.py`, the mesh moves along | +3.00 % | 0 | +0.40 % |
+| new coarse mesh | +2.99 % | 0 | +0.46 % |
+| new fine mesh | +2.99 % | 0 | +0.32 % |
+
+For comparison: the old wing gets the same lift if it is turned by 0.15 degrees, but with 0.68 % more drag. Without more drag, the best shape has only about 0.75 % more lift.
 
 ## Test
 
