@@ -19,6 +19,7 @@ Author
 #include "fvm.H"
 #include "fvc.H"
 #include "linear.H"
+#include "boundedConvectionScheme.H"
 using namespace Foam;
 #include "pointMesh.H"
 #include "pointFields.H"
@@ -37,6 +38,7 @@ using namespace Foam;
 #include "spalartAllmaras.H"
 #include "terms.H"
 #include "nonOrthogonalPart.H"
+#include "flowDerivative.H"
 #include "navierStokes.H"
 #include "sensitivityAnalysis.H"
 #include "bumps.H"

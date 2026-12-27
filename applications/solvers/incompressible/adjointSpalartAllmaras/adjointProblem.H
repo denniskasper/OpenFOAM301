@@ -162,5 +162,11 @@ while (adjIter < maxItr && adjResidual > eps)
     adjResidual = adjnuTildaEqn.solve().initialResidual();
 }
 
+// Right-hand sides for the adjoint equation of the flow, not used yet
+adjSourceU.primitiveFieldRef() =
+    - FlowDerivative::calcTransposedU(2, adjnuTilda, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3)
+    - FlowDerivative::calcTransposedU(5, adjnuTilda, nuTilda, U, d, nu, kappa, cb1, cs, cv1, cw1, cw2, cw3);
+adjSourcePhi = - FlowDerivative::calcTransposedPhi(adjnuTilda, phi, nuTilda);
+
 // Write to disk
 runTime.write();

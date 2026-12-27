@@ -8,5 +8,6 @@ linux64*/
 /run/*/postProcessing/
 /run/*/sensitivityData*
 /run/*/cellTest.dat
+/run/*/termTest*.dat
 /run/*/log.*
 /run/*/*.foam

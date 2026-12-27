@@ -29,7 +29,7 @@ volVectorField U
 // Flux of the flow solver. It comes from the pressure equation and is not the same as the
 // interpolated velocity. Like the velocity, it is held when the mesh is moved.
 Info<< "Reading field phi\n" << endl;
-const surfaceScalarField phi
+surfaceScalarField phi
 (
     IOobject
     (
@@ -129,6 +129,37 @@ volScalarField adjSource
     ),
     mesh,
     dimensionedScalar("adjSource", dimless, scalar(0.0))
+);
+
+// Right-hand sides for the adjoint equation of the flow, see flowDerivative.H
+Info << "Create fields adjSourceU and adjSourcePhi\n" << endl;
+
+volVectorField adjSourceU
+(
+    IOobject
+    (
+        "adjSourceU",
+        runTime.name(),
+        mesh,
+        IOobject::NO_READ,
+        IOobject::AUTO_WRITE
+    ),
+    mesh,
+    dimensionedVector("adjSourceU", dimless, vector::zero)
+);
+
+surfaceScalarField adjSourcePhi
+(
+    IOobject
+    (
+        "adjSourcePhi",
+        runTime.name(),
+        mesh,
+        IOobject::NO_READ,
+        IOobject::AUTO_WRITE
+    ),
+    mesh,
+    dimensionedScalar("adjSourcePhi", dimless, scalar(0.0))
 );
 
 // create field for adjoint sensitivities

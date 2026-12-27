@@ -13,7 +13,7 @@ maxErrorLaplace=0.001           # unitCubeLaplace
 maxErrorSpalartAllmaras=0.002   # unitCubeSpalartAllmaras, weak turbulence
 maxErrorTurbulent=0.0001        # unitCubeTurbulent, strong turbulence
 maxErrorCells=0.00002           # J from all cells, the adjoint equation in every cell
-maxErrorTerms=0.00001           # every single term T1 to T5 in every cell
+maxErrorTerms=0.00001           # every single term T1 to T5 in every cell, also for the velocity and the flux
 maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all points of a patch
 maxErrorSkewed=0.001            # unitCubeSkewed, J from all cells, all points of a patch
 maxErrorChannel=0.005           # channelSmall and channelBump, J from all cells, all points of a patch
@@ -172,10 +172,10 @@ check unitCubeSpalartAllmaras $maxErrorSpalartAllmaras  9 fdS adjS
 check unitCubeTurbulent       $maxErrorTurbulent       25 fdT adjT
 
 echo
-# checkAll <case> <step size> <cells> <limit> <patch:points> ...: results of allPoints
+# checkAll <case> <step size> <cells> <velocities> <faces> <limit> <patch:points> ...: results of allPoints
 checkAll()
 {
-    local case=$1 step=$2 cells=$3 limit=$4 patch term; shift 4
+    local case=$1 step=$2 cells=$3 velocities=$4 faces=$5 limit=$6 patch term; shift 6
     echo "$case with J from all cells"
     awk 'NR > 1 { print $1, $6 }' $case.inlet/cellTest.dat > fd
     awk 'NR > 1 { print $1, $5 }' $case.inlet/cellTest.dat > adj
@@ -186,6 +186,15 @@ checkAll()
         awk -v c=$((3*term)) 'NR > 1 { print $1, $c }' $case.terms/termTest.dat > adj
         check "term T$term" $maxErrorTerms $cells fd adj
     done
+    for term in 2 5
+    do
+        awk -v c=$((term == 2 ? 4 : 6)) 'NR > 1 { print $1 "." $2, $c }' $case.terms/termTestU.dat > fd
+        awk -v c=$((term == 2 ? 3 : 5)) 'NR > 1 { print $1 "." $2, $c }' $case.terms/termTestU.dat > adj
+        check "term T$term, velocity" $maxErrorTerms $velocities fd adj
+    done
+    awk 'NR > 1 { print $1, $3 }' $case.terms/termTestPhi.dat > fd
+    awk 'NR > 1 { print $1, $2 }' $case.terms/termTestPhi.dat > adj
+    check "term T1, flux" $maxErrorTerms $faces fd adj
     for patch
     do
         values $case.${patch%:*}/sensitivityDataFD.dat $step > fd
@@ -194,11 +203,11 @@ checkAll()
     done
 }
 
-checkAll unitCubeTurbulent 1e-06 216 $maxErrorPatches inlet:49 outlet:49 walls:133 optPatch:49
+checkAll unitCubeTurbulent 1e-06 216 648 756 $maxErrorPatches inlet:49 outlet:49 walls:133 optPatch:49
 echo
-checkAll unitCubeSkewed 1e-06 216 $maxErrorSkewed inlet:49 outlet:49 walls:133 optPatch:49
+checkAll unitCubeSkewed 1e-06 216 648 756 $maxErrorSkewed inlet:49 outlet:49 walls:133 optPatch:49
 echo
-checkAll channelSmall 1e-05 600 $maxErrorChannel inlet:62 outlet:62 walls:84
+checkAll channelSmall 1e-05 600 1200 1250 $maxErrorChannel inlet:62 outlet:62 walls:84
 
 # a point must have the same sensitivity if it is selected or if all points are computed
 for method in Adj FD
@@ -210,7 +219,7 @@ do
 done
 
 echo
-checkAll channelBump 1e-05 600 $maxErrorChannel inlet:62 outlet:62 walls:84
+checkAll channelBump 1e-05 600 1200 1250 $maxErrorChannel inlet:62 outlet:62 walls:84
 awk 'NR > 1 { print $1, $3 }' channelBump/sensitivityDataBumpsFD.dat > fd
 awk 'NR > 1 { print $1, $3 }' channelBump/sensitivityDataBumpsAdj.dat > adj
 check "heights of the bumps" $maxErrorBumps 3 fd adj
