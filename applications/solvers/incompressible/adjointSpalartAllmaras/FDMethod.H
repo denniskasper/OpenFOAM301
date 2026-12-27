@@ -39,6 +39,14 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
             // Get global point ID
             label globalID = myPoints[myPointI];
             Info<< "globalPointID = " << globalID << endl;
+
+            // Get the point ID on the patch, needed for the normal vector
+            const label patchPointID = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].whichPoint(globalID);
+            if (patchPointID == -1)
+            {
+                Info<< "Skipped, this point is not on the patch" << endl;
+                continue;
+            }
             
             ofsFD
                 << "PointID \t" << globalID << "\n";
@@ -62,7 +70,7 @@ if(fdAnalysis.match("all") || fdAnalysis.match("selective"))
                 vector oldPos = initMeshPoints[globalID];
 
                 // Define vector of perturbation direction
-                vector pertVec = normalPointVector[myPointI];
+                vector pertVec = normalPointVector[patchPointID];
 
                 // Assign new position of point
                 vector newPos = oldPos + FDStep*pertVec;  // calculate pertubation in y direction

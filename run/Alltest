@@ -16,6 +16,9 @@ maxErrorCells=0.00002           # J from all cells, the adjoint equation in ever
 maxErrorPatches=0.001           # unitCubeTurbulent, J from all cells, all points of a patch
 maxErrorChannel=0.005           # channelSmall, J from all cells, all points of a patch
 
+# channelSmall, points of the upper, the lower and the upper wall
+selectedPoints="632 2 1283"
+
 [ -n "$WM_PROJECT_VERSION" ] || { echo "Start with: ./openfoam14-ubuntu run/Alltest"; exit 1; }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -88,13 +91,27 @@ allPoints()
     return $ok
 }
 
+# selected <case> <points>: J from all cells, only these points of the walls
+selected()
+{
+    local case=$1; shift
+    cp -r "$work/run/$case" "$work/run/$case.selected" || return
+    sed -i -e "s/^globalIDsAdj .*/globalIDsAdj ($*);/" \
+        -e "s/^globalIDsFD .*/globalIDsFD ($*);/" \
+        -e "s/^cellTest .*/cellTest no;/" \
+        -e "s/^adjoint .*/adjoint selective;/" \
+        -e "s/^finiteDifference .*/finiteDifference selective;/" \
+        "$work/run/$case.selected/constant/optimizationProperties"
+    adjoint "$case.selected"
+}
+
 spalartAllmaras()
 {
     build adjointSpalartAllmaras || return
     local pid pids=() ok=0
     ( flow unitCubeSpalartAllmaras && adjoint unitCubeSpalartAllmaras ) & pids+=($!)
     ( flow unitCubeTurbulent && allPoints unitCubeTurbulent inlet outlet walls optPatch && adjoint unitCubeTurbulent ) & pids+=($!)
-    ( flow channelSmall && allPoints channelSmall inlet outlet walls ) & pids+=($!)
+    ( flow channelSmall && selected channelSmall $selectedPoints && allPoints channelSmall inlet outlet walls ) & pids+=($!)
     for pid in "${pids[@]}"; do wait $pid || ok=1; done
     return $ok
 }
@@ -157,6 +174,15 @@ checkAll()
 checkAll unitCubeTurbulent 1e-06 216 $maxErrorPatches inlet:49 outlet:49 walls:133 optPatch:49
 echo
 checkAll channelSmall 1e-05 600 $maxErrorChannel inlet:62 outlet:62 walls:84
+
+# a point must have the same sensitivity if it is selected or if all points are computed
+for method in Adj FD
+do
+    values channelSmall.walls/sensitivityData$method.dat 1e-05 > all
+    for point in $selectedPoints; do grep "^$point " all; done > allSelected
+    values channelSmall.selected/sensitivityData$method.dat 1e-05 > selected
+    check "selected points, $method" $maxErrorChannel 3 allSelected selected
+done
 
 echo
 [ $fail = 0 ] && echo "TEST PASSED" || echo "TEST FAILED"

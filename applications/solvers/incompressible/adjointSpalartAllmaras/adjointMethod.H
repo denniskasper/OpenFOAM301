@@ -40,6 +40,14 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
             label globalID = myPoints[myPointI];
             Info<< "globalPointID = " << globalID << endl;
 
+            // Get the point ID on the patch, needed for the normal vector
+            const label patchPointID = mesh.poly().boundary()[optimizationPatchIDs[optimizationPatchIDsI]].whichPoint(globalID);
+            if (patchPointID == -1)
+            {
+                Info<< "Skipped, this point is not on the patch" << endl;
+                continue;
+            }
+
             ofsAdj 
                 << "PointID \t" << globalID << "\n";
 
@@ -62,7 +70,7 @@ if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
                 vector oldPos = initMeshPoints[globalID];
 
                 // define vector of perturbation direction
-                vector pertVec = normalPointVector[myPointI];
+                vector pertVec = normalPointVector[patchPointID];
 
                 // assign new position of point myPointI
                 vector newPos = oldPos + FDStep*pertVec;
