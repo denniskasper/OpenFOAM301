@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Dennis Kasper
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Change the shape of the wing: the least drag for 3 % more lift and the same area of the cross-section.
 
 Start in the case, inside the container, after makeMesh.py:

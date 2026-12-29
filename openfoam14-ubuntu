@@ -1,5 +1,8 @@
 #!/bin/sh
 #-------------------------------------------------------------------------------
+# Copyright (C) 2017-2021 OpenFOAM Foundation
+# Copyright (C) 2021-2026 Dennis Kasper
+#-------------------------------------------------------------------------------
 # License
 #     This program is free software: you can redistribute it and/or modify it
 #     under the terms of the GNU General Public License as published by
@@ -20,9 +23,13 @@
 # Description
 #     Start script
 #
-#     Inspired from docker openfoam:
-#     Run script for an OpenFOAM 8 Docker image at:
-#     https://hub.docker.com/r/openfoam
+#     Changed copy of the script openfoam8-linux of the OpenFOAM Foundation:
+#     http://dl.openfoam.org/docker/openfoam8-linux
+#
+# Modified
+#     2021-01-05 by Dennis Kasper: other Docker image
+#     2026-12-26 by Dennis Kasper: OpenFOAM 14, runs single commands
+#     2026-12-27 by Dennis Kasper: ParaView, graphics card
 #
 #------------------------------------------------------------------------------
 Script=${0##*/}

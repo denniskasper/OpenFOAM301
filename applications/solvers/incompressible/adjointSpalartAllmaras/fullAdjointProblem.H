@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 if (fullAdjoint)
 {
     Info << "\n// * * * * * * * * * *    Full adjoint, flow and turbulence   * * * * * * * * //\n" << endl;

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Derivatives of the Spalart-Allmaras equation with respect to the flow, transposed, times adjnuTilda
 //
 // The adjoint equation of the flow needs them on its right-hand side:

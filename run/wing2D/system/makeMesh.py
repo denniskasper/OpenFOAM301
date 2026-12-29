@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Dennis Kasper
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Mesh around a 2D wing with a NACA profile of four digits. Writes constant/polyMesh.
 
 Start in the case, inside the container:

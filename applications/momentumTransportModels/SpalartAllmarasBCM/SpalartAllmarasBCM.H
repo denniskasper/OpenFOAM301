@@ -21,6 +21,11 @@ License
     You should have received a copy of the GNU General Public License
     along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
 
+Modified
+    2026-12-27 by Dennis Kasper: copy of SpalartAllmaras of OpenFOAM 14 with
+    a new name and the factor gamma of the production (laminar part of the
+    flow). Copyright (C) 2026 Dennis Kasper for the changes.
+
 Class
     Foam::RASModels::SpalartAllmarasBCM
 

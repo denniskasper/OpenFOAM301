@@ -1,3 +1,6 @@
+# Copyright (C) 2016-2026 Dennis Kasper
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 set output "unitCubeSensFieldPlotOverLine.svg"
 
 set terminal svg enhanced fsize 8  size 262,226

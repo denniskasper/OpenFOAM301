@@ -1,3 +1,6 @@
+// Copyright (C) 2016-2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 if (adjAnalysis.match("all") || adjAnalysis.match("selective"))
 {
     Info << "\n// * * * * * * * * * *          Adjoint method           * * * * * * * * * * //\n" << endl;

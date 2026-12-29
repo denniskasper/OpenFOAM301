@@ -1,3 +1,6 @@
+// Copyright (C) 2016-2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Compute adjoint matrix, the sum of the derivatives of T1 to T5 (see terms.H)
 fvScalarMatrix adjnuTildaEqn(Terms::derivative(1, adjnuTilda, phi, nuTilda, U, d, nu, sigma, kappa, transition, cb2, cs, cv1, cw1, cw2, cw3));
 for (label term = 2; term <= 5; term++)

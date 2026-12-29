@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The five terms of the Spalart-Allmaras equation T1 + T2 + T3 + T4 + T5 = 0, each one by itself
 //
 //      T1  transport       div(phi, nuTilda)

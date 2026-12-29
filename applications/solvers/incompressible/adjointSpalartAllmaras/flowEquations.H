@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The equations of the flow, in the form that foamRun solves when it is converged
 //
 //      momentum        R_U   = sum_f (phi*U_f - friction_f) - U*sum_f phi + V*grad(p)

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Matrix with one block of 5x5 numbers for each pair of neighbour cells
 //
 // The five unknowns of a cell are the velocity (3), the pressure and nuTilda. Two triangles L and U

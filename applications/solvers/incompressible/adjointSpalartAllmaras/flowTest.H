@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 if (termTest)
 {
     Info << "\n// * * * * * * * * * *             Flow test             * * * * * * * * * * //\n" << endl;

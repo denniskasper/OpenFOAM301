@@ -1,3 +1,6 @@
+// Copyright (C) 2016-2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Initialize parameters
 label iter = 0;
 scalar maxResidual = 1.0;

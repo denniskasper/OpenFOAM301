@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The switch gamma of the production T2 = -cb1*gamma*Stilda*nuTilda and its derivatives
 //
 // 0 = laminar, 1 = turbulent. The turbulence model SpalartAllmarasBCM has the field gamma:

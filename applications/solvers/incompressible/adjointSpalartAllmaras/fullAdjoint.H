@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The full adjoint: flow and turbulence together, Eq. (3.11) of the thesis with all unknowns of foamRun
 //
 //      (dR_U/dU)^T*adjU       +                       (dR_phi/dU)^T*adjPhi       + (dR_nuTilda/dU)^T*adjnuTilda       = -dJ/dU

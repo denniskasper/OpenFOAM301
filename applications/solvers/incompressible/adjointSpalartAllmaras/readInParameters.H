@@ -1,3 +1,6 @@
+// Copyright (C) 2016-2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Get the analysis types
 const word adjAnalysis = optimizationProperties.lookup("adjoint");
 const word fdAnalysis = optimizationProperties.lookup("finiteDifference");

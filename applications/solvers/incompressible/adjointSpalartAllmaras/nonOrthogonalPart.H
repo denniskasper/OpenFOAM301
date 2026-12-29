@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Transposed non-orthogonal part of the laplacian in T3a
 //
 // On a non-orthogonal mesh the Jacobi matrix is A = M - N. fvm::laplacian only stores M, the

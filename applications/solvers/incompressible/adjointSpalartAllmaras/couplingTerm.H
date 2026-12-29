@@ -1,3 +1,5 @@
+// Copyright (C) 2016-2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // Double check the extra terms total finite difference
 /*    

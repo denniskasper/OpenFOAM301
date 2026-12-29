@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Transposed gradient
 //
 // Forward:    (grad x)_P = 1/V_P*sum_f Sf*x_f        with x_f linear between the two cells

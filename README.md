@@ -320,6 +320,24 @@ The force is in `force.H`. It is the same as in `forceCoeffs` of OpenFOAM. `term
 [2] [OpenFoam](https://openfoam.org/) Startscript [openfoam4-linux](http://dl.openfoam.org/docker/openfoam4-linux) and [Install guide](https://openfoam.org/download/8-linux/)  
 [3] [Master Thesis](./thesis/thesis_dennis_kasper.pdf)
 
+## License
+
+Copyright (C) 2016-2026 Dennis Kasper
+
+The code in this repository is free software under the [GNU General Public License](./LICENSE), version 3 or any later version (`GPL-3.0-or-later`). It comes without any warranty.
+
+It uses the libraries of [OpenFOAM](https://openfoam.org/) and contains changed code of it, Copyright (C) 2011-2026 OpenFOAM Foundation, under the same license:
+
+- The turbulence model `SpalartAllmarasBCM` is a changed copy of `SpalartAllmaras` of OpenFOAM 14
+- Some functions in `spalartAllmaras.H` of `adjointSpalartAllmaras` are from `SpalartAllmaras.C` of OpenFOAM 3.0.1
+- The start script `openfoam14-ubuntu` is a changed copy of `openfoam8-linux`
+
+The thesis and the poster are not under this license: Copyright (C) 2016-2017 Dennis Kasper, all rights reserved, see [thesis/LICENSE](./thesis/LICENSE).
+
+Until December 2026 this repository had the MIT License. That was not correct for the parts from OpenFOAM.
+
+This project is not approved or endorsed by the OpenFOAM Foundation or OpenCFD Ltd. OPENFOAM is a registered trademark of OpenCFD Ltd.
+
 ## ToDo
 
 - [x] Add NACA 2412 Airfoil example

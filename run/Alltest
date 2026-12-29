@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright (C) 2026 Dennis Kasper
+# SPDX-License-Identifier: GPL-3.0-or-later
 #-------------------------------------------------------------------------------
 # Builds the turbulence model and both solvers from the source code in this repository, runs
 # the cubes, the small channels and the wing and compares the adjoint sensitivities with the finite differences.

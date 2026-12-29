@@ -1,3 +1,6 @@
+# Copyright (C) 2021-2026 Dennis Kasper
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 FROM ubuntu:24.04
 
 ENV LANG=C.UTF-8

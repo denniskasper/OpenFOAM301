@@ -1,3 +1,10 @@
+// Copyright (C) 2016-2026 Dennis Kasper
+// Copyright (C) 2011-2015 OpenFOAM Foundation
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// chi, fv1, fv2, Stilda and fw are from SpalartAllmaras.C of OpenFOAM 3.0.1, changed by
+// Dennis Kasper in 2016 and 2026: functions without a class, all values are arguments
+
 namespace SpalartAllmaras
 {
 

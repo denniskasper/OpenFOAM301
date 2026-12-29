@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Dennis Kasper
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Bumps as shape parameters
 //
 // One bump is one shape parameter: its height h. If h changes by dh, every mesh point moves by dh*V.
